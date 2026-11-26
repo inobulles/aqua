@@ -23,7 +23,7 @@ const (
 	// Stiffness is in s^-2.
 	// It is the square of the natural angular frequency, so to get a stiffness value for a certain frequency you must use the following formula:
 	// stiffness = (tau*frequency)^2
-	ANIM_DEFAULT_STIFFNESS = 750
+	ANIM_DEFAULT_STIFFNESS = 850
 
 	// Damping is in s^-1.
 	// It's what controls the overshoot, which can be gotten from the damping ratio (zeta):
@@ -33,7 +33,7 @@ const (
 	// - zeta >1 is "overdamped", so the spring still won't overshoot, but will reach the target slower than 1.
 	// Overshoot percentage may be computed with the following formula:
 	// overshoot = e^(-pi*zeta/sqrt(1-zeta^2))
-	ANIM_DEFAULT_DAMPING = 25
+	ANIM_DEFAULT_DAMPING = 40
 
 	// In seconds.
 	ANIM_DEFAULT_TIME = 0.2
