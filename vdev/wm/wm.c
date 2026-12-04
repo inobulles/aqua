@@ -922,6 +922,12 @@ wm_t* wm_vdev_create(void) {
 		FAIL("Failed to create subcompositor.");
 	}
 
+	LOG_V(cls, "Creating viewporter.");
+
+	if (wlr_viewporter_create(wm->display) == NULL) {
+		FAIL("Failed to create viewporter.");
+	}
+
 	LOG_V(cls, "Creating data device manager.");
 
 	if (wlr_data_device_manager_create(wm->display) == NULL) {
