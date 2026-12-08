@@ -15,7 +15,7 @@ import (
 const WGPU_FROST_DOWNSAMPLE_STEPS = 3
 const WGPU_FROST_SAMPLE_OFF = 5
 
-var WGPU_FROST_DOWNSAMPLE_FACTORS = [WGPU_FROST_DOWNSAMPLE_STEPS]uint32{3, 2, 2}
+var WGPU_FROST_DOWNSAMPLE_FACTORS = [WGPU_FROST_DOWNSAMPLE_STEPS]uint32{4, 3, 2}
 
 type WgpuBackendFrost struct {
 	kawase_down_pipeline *Pipeline
