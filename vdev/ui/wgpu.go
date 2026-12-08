@@ -60,6 +60,11 @@ func (b *WgpuBackend) set_attr(elem *Elem, key string, val any) {
 		if prev != nil && prev != cur {
 			b.free_backend_data(elem)
 		}
+	// Same thing if we change the background raster, as its texture is created along with the backend data.
+	case "bg":
+		if _, ok := elem.get_attr(key).(Raster); ok {
+			b.free_backend_data(elem)
+		}
 	// Same thing if we enable/disable frost.
 	case "frost":
 		if prev, _ := elem.get_attr(key).(bool); prev != val.(bool) {
