@@ -289,5 +289,6 @@ void wm_vdev_destroy_hw_cursor(wm_t* wm);
 void wm_vdev_output_init_hw_cursor(output_t* output);
 
 void wm_vdev_get_hw_cursor_max_size(wm_t* wm, uint32_t* x_res, uint32_t* y_res);
+void wm_vdev_set_hw_cursor_pos(wm_t* wm, double x, double y);
 int wm_vdev_schedule_hw_cursor_redraw(wm_t* wm, uint32_t x_res, uint32_t y_res, int32_t hotspot_x, int32_t hotspot_y);
 void wm_vdev_render_hw_cursor(wm_t* wm);

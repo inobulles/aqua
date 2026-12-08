@@ -340,6 +340,16 @@ static kos_fn_t const FNS[] = {
 			{KOS_TYPE_I32, "hotspot_y"},
 		},
 	},
+	{
+		.name = "set_hw_cursor_pos",
+		.ret_type = KOS_TYPE_VOID,
+		.param_count = 3,
+		.params = (kos_param_t[]) {
+			{KOS_TYPE_OPAQUE_PTR, "wm"},
+			{KOS_TYPE_F64, "x"},
+			{KOS_TYPE_F64, "y"},
+		},
+	},
 };
 
 static void conn(kos_cookie_t cookie, vid_t vid, uint64_t conn_id) {
@@ -604,6 +614,18 @@ static void call(kos_cookie_t cookie, uint64_t vdev_id, uint64_t conn_id, uint64
 			notif.kind = KOS_NOTIF_CALL_FAIL;
 		}
 
+		break;
+	}
+	case 17: { // set_hw_cursor_pos
+		wm_t* const wm = vdriver_unwrap_local_opaque_ptr(args[0].opaque_ptr);
+
+		if (wm == NULL) {
+			LOG_E(cls, "Tried to set hardware cursor position on non-local or NULL WM.");
+			notif.kind = KOS_NOTIF_CALL_FAIL;
+			break;
+		}
+
+		wm_vdev_set_hw_cursor_pos(wm, args[1].f64, args[2].f64);
 		break;
 	}
 	default:

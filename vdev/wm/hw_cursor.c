@@ -201,3 +201,18 @@ swapchain_sorted:;
 
 	wlr_buffer_unlock(buf);
 }
+
+void wm_vdev_set_hw_cursor_pos(wm_t* wm, double x, double y) {
+	output_t* output;
+
+	wl_list_for_each(output, &wm->outputs, link) {
+		if (output->hw_cursor == NULL) {
+			continue;
+		}
+
+		struct wlr_box box;
+		wlr_output_layout_get_box(wm->output_layout, output->output, &box);
+
+		wlr_output_cursor_move(output->hw_cursor, x - box.x, y - box.y);
+	}
+}
