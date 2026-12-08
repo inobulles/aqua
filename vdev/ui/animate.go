@@ -292,7 +292,7 @@ func (e *Elem) display_anims() [4]*Anim {
 
 func (e *Elem) anim_display_rect() {
 	targets := [4]float64{float64(e.flow_x), float64(e.flow_y), float64(e.flow_w), float64(e.flow_h)}
-	snap := !e.first_presentation || e.parent == nil
+	snap := !e.first_presentation || e.parent == nil || !e.display_rect_anim
 
 	for i, a := range e.display_anims() {
 		if snap {
@@ -310,6 +310,25 @@ func (e *Elem) anim_display_rect() {
 	}
 
 	e.first_presentation = true
+}
+
+func (e *Elem) process_display_rect_attrs(key string, val any) bool {
+	if key == "display_rect.anim" {
+		e.display_rect_anim = val.(bool)
+		return true
+	}
+
+	if !strings.HasPrefix(key, "display_rect.anim.") {
+		return false
+	}
+
+	handled := false
+
+	for _, a := range e.display_anims() {
+		handled = a.process_attrs("display_rect", key, val)
+	}
+
+	return handled
 }
 
 func (e *Elem) display_size() (float32, float32) {

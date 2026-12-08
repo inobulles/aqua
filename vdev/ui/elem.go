@@ -74,6 +74,8 @@ type Elem struct {
 	display_w, display_h Anim
 	first_presentation   bool
 
+	display_rect_anim bool
+
 	// Absolute positioning.
 
 	is_abs bool
@@ -164,6 +166,8 @@ func construct_elem(kind ElemKind, ui *Ui, parent IElem, semantic_str string) El
 		display_y:     new_anim(0, AnimCurveElastic),
 		display_w:     new_anim(0, AnimCurveElastic),
 		display_h:     new_anim(0, AnimCurveElastic),
+
+		display_rect_anim: true,
 	}
 }
 
@@ -256,6 +260,10 @@ func (e *Elem) set_attr(key string, val any) {
 	}
 
 	if e.corner_radius.process_attrs("corner_radius", key, val) {
+		return
+	}
+
+	if e.process_display_rect_attrs(key, val) {
 		return
 	}
 
