@@ -26,6 +26,14 @@ extern void go_lib_bindings_wm_redraw_win_cb(
 	void* data
 );
 extern void go_lib_bindings_wm_destroy_image_cb(wm_t wm, void* raw_image, void* data);
+extern void go_lib_bindings_wm_redraw_hw_cursor_cb(
+	wm_t wm,
+	void* raw_vk_image,
+	uint32_t x_res,
+	uint32_t y_res,
+	uint32_t format,
+	void* data
+);
 extern void go_lib_bindings_wm_destroy_win_cb(wm_t wm, wm_win_t win, void* data);
 extern void go_lib_bindings_wm_mouse_motion_cb(
 	wm_t wm,
@@ -86,16 +94,17 @@ type Wm struct {
 	ctx *WmCtx
 	wm  C.wm_t
 
-	redraw_cb_handle        cgo.Handle
-	new_win_cb_handle       cgo.Handle
-	redraw_win_cb_handle    cgo.Handle
-	destroy_image_cb_handle cgo.Handle
-	destroy_win_cb_handle   cgo.Handle
-	mouse_motion_cb_handle  cgo.Handle
-	mouse_button_cb_handle  cgo.Handle
-	mouse_axis_cb_handle    cgo.Handle
-	gesture_cb_handle       cgo.Handle
-	key_cb_handle           cgo.Handle
+	redraw_cb_handle           cgo.Handle
+	new_win_cb_handle          cgo.Handle
+	redraw_win_cb_handle       cgo.Handle
+	destroy_image_cb_handle    cgo.Handle
+	redraw_hw_cursor_cb_handle cgo.Handle
+	destroy_win_cb_handle      cgo.Handle
+	mouse_motion_cb_handle     cgo.Handle
+	mouse_button_cb_handle     cgo.Handle
+	mouse_axis_cb_handle       cgo.Handle
+	gesture_cb_handle          cgo.Handle
+	key_cb_handle              cgo.Handle
 }
 
 type WmWin uint64
@@ -231,6 +240,9 @@ func (w *Wm) Destroy() {
 	if w.destroy_image_cb_handle != 0 {
 		w.destroy_image_cb_handle.Delete()
 	}
+	if w.redraw_hw_cursor_cb_handle != 0 {
+		w.redraw_hw_cursor_cb_handle.Delete()
+	}
 	if w.destroy_win_cb_handle != 0 {
 		w.destroy_win_cb_handle.Delete()
 	}
@@ -335,6 +347,16 @@ func (w *Wm) GetHwCursorMaxSize() (x_res, y_res uint32, ok bool) {
 	return uint32(c_x_res), uint32(c_y_res), true
 }
 
+func (w *Wm) ScheduleHwCursorRedraw(x_res, y_res uint32, hotspot_x, hotspot_y int32) bool {
+	return C.wm_schedule_hw_cursor_redraw(
+		w.wm,
+		C.uint32_t(x_res),
+		C.uint32_t(y_res),
+		C.int32_t(hotspot_x),
+		C.int32_t(hotspot_y),
+	) == 0
+}
+
 func (w *Wm) ScheduleFrame() {
 	C.wm_schedule_frame(w.wm)
 }
@@ -395,6 +417,38 @@ func (w *Wm) RegisterDestroyImageCb(cb WmDestroyImageCb) {
 		w.wm,
 		C.wm_destroy_image_cb_t(C.go_lib_bindings_wm_destroy_image_cb),
 		unsafe.Pointer(w.destroy_image_cb_handle),
+	)
+}
+
+// Format is the WebGPU texture format (wgpu.TextureFormat) the image should be imported as.
+type WmRedrawHwCursorCb func(raw_vk_image unsafe.Pointer, x_res, y_res uint32, format uint32)
+
+//export go_lib_bindings_wm_redraw_hw_cursor_cb
+func go_lib_bindings_wm_redraw_hw_cursor_cb(
+	_ C.wm_t,
+	raw_vk_image unsafe.Pointer,
+	x_res, y_res C.uint32_t,
+	format C.uint32_t,
+	data unsafe.Pointer,
+) {
+	handle := (cgo.Handle)(data)
+
+	if cb, ok := handle.Value().(WmRedrawHwCursorCb); ok {
+		cb(raw_vk_image, uint32(x_res), uint32(y_res), uint32(format))
+	}
+}
+
+func (w *Wm) RegisterRedrawHwCursorCb(cb WmRedrawHwCursorCb) {
+	if w.redraw_hw_cursor_cb_handle != 0 {
+		w.redraw_hw_cursor_cb_handle.Delete()
+	}
+
+	w.redraw_hw_cursor_cb_handle = cgo.NewHandle(cb)
+
+	C.wm_register_redraw_hw_cursor_cb(
+		w.wm,
+		C.wm_redraw_hw_cursor_cb_t(C.go_lib_bindings_wm_redraw_hw_cursor_cb),
+		unsafe.Pointer(w.redraw_hw_cursor_cb_handle),
 	)
 }
 
