@@ -15,7 +15,6 @@ extern void gowebgpu_device_lost_callback_c(WGPUDeviceLostReason reason, char co
 import "C"
 import (
 	"errors"
-	"runtime/cgo"
 	"unsafe"
 )
 
@@ -110,7 +109,7 @@ type requestDeviceCb func(status RequestDeviceStatus, device *Device, message st
 
 //export gowebgpu_request_device_callback_go
 func gowebgpu_request_device_callback_go(status C.WGPURequestDeviceStatus, device C.WGPUDevice, message C.WGPUStringView, userdata unsafe.Pointer) {
-	handle := *(*cgo.Handle)(userdata)
+	handle := lookupHandle(userdata)
 	defer handle.Delete()
 
 	cb, ok := handle.Value().(requestDeviceCb)
@@ -121,7 +120,7 @@ func gowebgpu_request_device_callback_go(status C.WGPURequestDeviceStatus, devic
 
 //export gowebgpu_device_lost_callback_go
 func gowebgpu_device_lost_callback_go(reason C.WGPUDeviceLostReason, message *C.char, userdata unsafe.Pointer) {
-	handle := *(*cgo.Handle)(userdata)
+	handle := lookupHandle(userdata)
 	defer handle.Delete()
 
 	cb, ok := handle.Value().(DeviceLostCallback)
@@ -205,11 +204,11 @@ func (p *Adapter) RequestDevice(descriptor *DeviceDescriptor) (*Device, error) {
 		}
 
 		if descriptor.DeviceLostCallback != nil {
-			handle := cgo.NewHandle(descriptor.DeviceLostCallback)
+			handle := newHandle(descriptor.DeviceLostCallback)
 
 			desc.deviceLostCallbackInfo = C.WGPUDeviceLostCallbackInfo{
 				callback:  C.WGPUDeviceLostCallback(C.gowebgpu_device_lost_callback_c),
-				userdata1: unsafe.Pointer(&handle),
+				userdata1: handle.ToPointer(),
 			}
 		}
 
@@ -237,10 +236,10 @@ func (p *Adapter) RequestDevice(descriptor *DeviceDescriptor) (*Device, error) {
 		status = s
 		device = d
 	}
-	handle := cgo.NewHandle(cb)
+	handle := newHandle(cb)
 	C.aqua_wgpuAdapterRequestDevice(global_ctx.ctx, p.ref, desc, C.WGPURequestDeviceCallbackInfo{
 		callback:  C.WGPURequestDeviceCallback(C.gowebgpu_request_device_callback_c),
-		userdata1: unsafe.Pointer(&handle),
+		userdata1: handle.ToPointer(),
 	})
 
 	if status != RequestDeviceStatusSuccess {

@@ -7,9 +7,9 @@ package wgpu
 #include <aqua/wgpu.h>
 extern wgpu_ctx_t gowebgpu_ctx;
 
-void gowebgpu_buffer_map_callback_c(WGPUMapAsyncStatus status, void *userdata) {
+void gowebgpu_buffer_map_callback_c(WGPUMapAsyncStatus status, WGPUStringView message, void *userdata1, void *userdata2) {
   extern void gowebgpu_buffer_map_callback_go(WGPUMapAsyncStatus status, void *userdata);
-  gowebgpu_buffer_map_callback_go(status, userdata);
+  gowebgpu_buffer_map_callback_go(status, userdata1);
 }
 
 void gowebgpu_request_adapter_callback_c(WGPURequestAdapterStatus status, WGPUAdapter adapter, WGPUStringView message, void *userdata1, void *userdata2) {
