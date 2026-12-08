@@ -387,6 +387,27 @@ static void deactivate_pointer_constraint(wm_t* wm) {
 	wlr_pointer_constraint_v1_send_deactivated(constraint); // This destroys oneshot constraints.
 }
 
+static void send_cursor_hint_motion(void* data) {
+	wm_t* const wm = data;
+	wm->cursor_hint_idle = NULL;
+
+	struct timespec now;
+	clock_gettime(CLOCK_MONOTONIC, &now);
+
+	mouse_motion_intr_t intr = {
+		.intr = INTR_MOUSE_MOTION,
+		.time = now.tv_sec * 1000 + now.tv_nsec / 1000000,
+		.is_abs = false,
+		.dx = wm->cursor_hint_dx,
+		.dy = wm->cursor_hint_dy,
+		.unaccel_dx = wm->cursor_hint_dx,
+		.unaccel_dy = wm->cursor_hint_dy,
+		.mods = get_mods(wm),
+	};
+
+	wm_vdev_interrupt(wm, sizeof intr, &intr);
+}
+
 static void active_constraint_destroy(struct wl_listener* listener, void* data) {
 	wm_t* const wm = wl_container_of(listener, wm, active_constraint_destroy);
 	struct wlr_pointer_constraint_v1* const constraint = wm->active_constraint;
@@ -403,24 +424,15 @@ static void active_constraint_destroy(struct wl_listener* listener, void* data) 
 		return;
 	}
 
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
+	wm->cursor_hint_dx = constraint->current.cursor_hint.x - wm->seat->pointer_state.sx;
+	wm->cursor_hint_dy = constraint->current.cursor_hint.y - wm->seat->pointer_state.sy;
 
-	double const dx = constraint->current.cursor_hint.x - wm->seat->pointer_state.sx;
-	double const dy = constraint->current.cursor_hint.y - wm->seat->pointer_state.sy;
+	// Send the motion once the constraint is completely gone.
+	// The app handles it straight away, and could otherwise end up reactivating this dying constraint.
 
-	mouse_motion_intr_t intr = {
-		.intr = INTR_MOUSE_MOTION,
-		.time = now.tv_sec * 1000 + now.tv_nsec / 1000000,
-		.is_abs = false,
-		.dx = dx,
-		.dy = dy,
-		.unaccel_dx = dx,
-		.unaccel_dy = dy,
-		.mods = get_mods(wm),
-	};
-
-	wm_vdev_interrupt(wm, sizeof intr, &intr);
+	if (wm->cursor_hint_idle == NULL) {
+		wm->cursor_hint_idle = wl_event_loop_add_idle(wm->event_loop, send_cursor_hint_motion, wm);
+	}
 }
 
 void wm_vdev_update_pointer_constraint(wm_t* wm) {

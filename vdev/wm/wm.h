@@ -91,6 +91,11 @@ typedef struct {
 	struct wlr_pointer_constraint_v1* active_constraint;
 	struct wl_listener active_constraint_destroy;
 
+	// Motion towards the cursor position hint of a constraint the client destroyed, which is sent once the constraint is completely gone (see active_constraint_destroy).
+
+	struct wl_event_source* cursor_hint_idle;
+	double cursor_hint_dx, cursor_hint_dy;
+
 	// Scene graph.
 
 	struct wlr_scene* scene;

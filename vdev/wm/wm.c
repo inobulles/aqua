@@ -1061,6 +1061,12 @@ void wm_vdev_destroy(wm_t* wm) {
 		wl_display_destroy_clients(wm->display);
 	}
 
+	// Destroying clients can destroy their pointer constraints, which can schedule cursor hint motion, so only remove that afterwards.
+
+	if (wm->cursor_hint_idle != NULL) {
+		wl_event_source_remove(wm->cursor_hint_idle);
+	}
+
 	if (wm->backend != NULL) {
 		wlr_backend_destroy(wm->backend);
 	}
