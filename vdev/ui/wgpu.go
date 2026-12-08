@@ -39,6 +39,7 @@ type WgpuBackend struct {
 	frost_pipeline          *FrostPipeline
 	texture_pipeline        *TexturePipeline
 	texture_opaque_pipeline *TexturePipeline
+	shadow_pipeline         *ShadowPipeline
 
 	swapchain_view *wgpu.TextureView
 	last_frost     *Div
@@ -61,6 +62,11 @@ func (b *WgpuBackend) set_attr(elem *Elem, key string, val any) {
 		}
 	// Same thing if we enable/disable frost.
 	case "frost":
+		if prev, _ := elem.get_attr(key).(bool); prev != val.(bool) {
+			b.free_backend_data(elem)
+		}
+	// Same thing if we enable/disable the shadow, as its buffers are created along with the backend data.
+	case "shadow":
 		if prev, _ := elem.get_attr(key).(bool); prev != val.(bool) {
 			b.free_backend_data(elem)
 		}
@@ -190,6 +196,31 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 
 		b.queue.WriteBuffer(data.colour_buf, 0, wgpu.ToBytes(colour[:]))
 
+		// Draw the shadow behind the div.
+		// This must be done before encountering frost, so that the frost of divs above can see it.
+
+		if data.shadow_bind_group != nil {
+			radius := max(float32(e.corner_radius.pos), 0)
+			params := [8]float32{
+				dw, dh,
+				radius, SHADOW_EXTENT,
+				0, SHADOW_OFFSET,
+				SHADOW_OPACITY, 0,
+			}
+			b.queue.WriteBuffer(data.shadow_param_buf, 0, wgpu.ToBytes(params[:]))
+
+			// The shadow rectangle is shifted down (negative Y in world space) and its quad is grown by the extent on all sides.
+
+			shadow_mvp := mul_mat(mvp, mul_mat(
+				translate_mat(0, -SHADOW_OFFSET),
+				scale_xy_mat(dw+2*SHADOW_EXTENT, dh+2*SHADOW_EXTENT),
+			))
+			b.queue.WriteBuffer(data.shadow_mvp_buf, 0, wgpu.ToBytes(shadow_mvp[:]))
+
+			b.shadow_pipeline.Set(b.render_pass, data.shadow_bind_group)
+			b.render_pass.Draw(6, 1, 0, 0)
+		}
+
 		if data.tex != nil && e.do_frost() {
 			b.encounter_frost(e)
 		}
@@ -287,6 +318,11 @@ func GoUiBackendWgpuInit(
 
 	if backend.texture_opaque_pipeline, err = backend.NewTexturePipeline(TextureAlphaOpaque); err != nil {
 		println("Failed to create opaque texture pipeline.", err)
+		return
+	}
+
+	if backend.shadow_pipeline, err = backend.NewShadowPipeline(); err != nil {
+		println("Failed to create shadow pipeline.", err)
 		return
 	}
 

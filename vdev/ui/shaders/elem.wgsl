@@ -180,3 +180,49 @@ fn frag_frost_main(vert: VertOut) -> FragOut {
 
 	return out;
 }
+
+// Drop shadows are drawn on their own quad behind the div.
+// The quad is the shadow's rectangle (the div's, shifted down by offset) grown by extent on all sides.
+
+struct Shadow {
+	size: vec2f, // Size of the div.
+	radius: f32, // Corner radius of the div (only used to avoid drawing under it).
+	extent: f32, // Radius of the blur kernel, i.e. how far the shadow falls off on either side of the shadow rectangle's edge.
+	offset: vec2f, // Offset of the shadow rectangle from the div.
+	opacity: f32,
+};
+
+@group(0) @binding(8)
+var<uniform> shadow: Shadow;
+
+// Cumulative distribution of the shadow's blur kernel, which is the derivative of smootherstep over [-extent, extent].
+// That kernel is a smooth bump whose own first derivative is zero at the ends, so the CDF is C2 and there's no visible edge where the shadow ends.
+
+fn shadow_cdf(x: f32) -> f32 {
+	let t = clamp((x + shadow.extent) / (2 * shadow.extent), 0., 1.);
+	return t * t * t * (t * (t * 6 - 15) + 10);
+}
+
+@fragment
+fn frag_shadow_main(vert: VertOut) -> FragOut {
+	let half_size = shadow.size / 2;
+
+	let p = (vert.uv - 0.5) * (shadow.size + 2 * shadow.extent);
+
+	let blur_x = shadow_cdf(p.x + half_size.x) - shadow_cdf(p.x - half_size.x);
+	let blur_y = shadow_cdf(p.y + half_size.y) - shadow_cdf(p.y - half_size.y);
+
+	// Don't draw the shadow under the div itself.
+	// Translucent divs would otherwise show it through, and frosted divs would blur it into themselves.
+	// TODO I wonder if we can do this smarter? Like drawing the shadow after the div but using depth buffer to discard pixels under div? Then we don't need to know corner radius either.
+
+	let r = min(shadow.radius, min(half_size.x, half_size.y));
+	let div_d = rounded_rect_sdf(p + shadow.offset, half_size, r);
+	let aa = fwidth(div_d);
+	let outside = smoothstep(-aa / 2, aa / 2, div_d);
+
+	var out: FragOut;
+	out.colour = vec4f(0., 0., 0., shadow.opacity * blur_x * blur_y * outside);
+
+	return out;
+}

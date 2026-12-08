@@ -334,6 +334,11 @@ func (d *Div) do_frost() bool {
 	return has_raster || d.get_attr("bg.wgpu_tex_view") != nil
 }
 
+func (d *Div) has_shadow() bool {
+	shadow, _ := d.get_attr("shadow").(bool)
+	return shadow
+}
+
 func elem_from_raw(raw C.uintptr_t) any {
 	handle := cgo.Handle(raw)
 	return handle.Value()

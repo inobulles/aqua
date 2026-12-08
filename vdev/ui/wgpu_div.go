@@ -4,6 +4,7 @@
 package main
 
 import (
+	"math"
 	"unsafe"
 
 	"obiw.ac/aqua/wgpu"
@@ -23,8 +24,22 @@ type WgpuBackendDivData struct {
 
 	frost *WgpuBackendDivDataFrost
 
+	// Shadow quad, drawn behind the div.
+	// These are nil if the div has no shadow.
+
+	shadow_mvp_buf    *wgpu.Buffer
+	shadow_param_buf  *wgpu.Buffer
+	shadow_bind_group *wgpu.BindGroup
+
 	w, h uint32
 }
+
+// Shadow parameters, in pixels.
+// The shadow extends SHADOW_EXTENT on either side, SHADOW_EXTENT-SHADOW_OFFSET above, and SHADOW_EXTENT+SHADOW_OFFSET below the div.
+
+const SHADOW_EXTENT = 130
+const SHADOW_OFFSET = 64
+const SHADOW_OPACITY = 0.5
 
 func (d *WgpuBackendDivData) release() {
 	if d.mvp_buf != nil {
@@ -45,6 +60,56 @@ func (d *WgpuBackendDivData) release() {
 	if d.frost != nil {
 		d.frost.Release()
 	}
+	if d.shadow_mvp_buf != nil {
+		d.shadow_mvp_buf.Release()
+	}
+	if d.shadow_param_buf != nil {
+		d.shadow_param_buf.Release()
+	}
+	if d.shadow_bind_group != nil {
+		d.shadow_bind_group.Release()
+	}
+}
+
+func (d *WgpuBackendDivData) create_shadow(b *WgpuBackend) error {
+	var err error
+
+	if d.shadow_mvp_buf, err = b.dev.CreateBuffer(&wgpu.BufferDescriptor{
+		Size:  64,
+		Usage: wgpu.BufferUsageUniform | wgpu.BufferUsageCopyDst,
+	}); err != nil {
+		println("Can't create shadow MVP matrix buffer.")
+		return err
+	}
+
+	if d.shadow_param_buf, err = b.dev.CreateBuffer(&wgpu.BufferDescriptor{
+		// Note that the size of the Shadow struct is 32 bytes because of padding, not 28.
+		Size:  32,
+		Usage: wgpu.BufferUsageUniform | wgpu.BufferUsageCopyDst,
+	}); err != nil {
+		println("Can't create shadow parameter buffer.")
+		return err
+	}
+
+	if d.shadow_bind_group, err = b.dev.CreateBindGroup(&wgpu.BindGroupDescriptor{
+		Layout: b.shadow_pipeline.bind_group_layout,
+		Entries: []wgpu.BindGroupEntry{
+			{
+				Binding: 0,
+				Buffer:  d.shadow_mvp_buf,
+				Size:    wgpu.WholeSize,
+			},
+			{
+				Binding: 8,
+				Buffer:  d.shadow_param_buf,
+				Size:    wgpu.WholeSize,
+			},
+		},
+	}); err != nil {
+		println("Can't create shadow bind group.")
+	}
+
+	return err
 }
 
 func (d *WgpuBackendDivData) create_solid_bind_group(b *WgpuBackend) error {
@@ -236,6 +301,15 @@ func (b *WgpuBackend) gen_div_backend_data(e *Div, w, h uint32) error {
 
 		data.tex = &WgpuTexture{view: &view}
 		data.tex.CreateSampler(b)
+	}
+
+	// If we have a shadow, create its quad's buffers and bind group.
+
+	if e.has_shadow() {
+		if err = data.create_shadow(b); err != nil {
+			data.release()
+			return err
+		}
 	}
 
 	// Bind group shit.
