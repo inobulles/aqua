@@ -266,9 +266,16 @@ func (b *WgpuBackend) gen_div_backend_data(e *Div, w, h uint32) error {
 	return nil
 }
 
+func (e *Div) buffer_size() (uint32, uint32) {
+	w, h := e.display_size()
+	return uint32(math.Round(float64(w))), uint32(math.Round(float64(h)))
+}
+
 func (e *Div) size_changed() bool {
 	data := e.backend_data.(WgpuBackendDivData)
-	return data.w != e.flow_w || data.h != e.flow_h
+	w, h := e.buffer_size()
+
+	return data.w != w || data.h != h
 }
 
 func (e *Div) bg_tex_view_changed() bool {

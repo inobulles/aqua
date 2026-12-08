@@ -49,6 +49,9 @@ type Ui struct {
 	// This will trigger a reflow upon the next render (see the Ui.reflow function).
 	layout_dirty bool
 
+	// Set if anything started this frame that needs at least another.
+	needs_frame bool
+
 	// Interrupts.
 
 	has_ino bool

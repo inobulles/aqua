@@ -103,11 +103,16 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 
 	base := elem.ElemBase()
 
+	// Animate display rect and get size.
+
+	base.anim_display_rect()
+	dw, dh := base.display_size()
+
 	// Centre of the element in transform space.
 	// The element's vertices are in pixels relative to this.
 
-	cx := float32(base.flow_x) + float32(base.flow_w)/2
-	cy := -(float32(base.flow_y) + float32(base.flow_h)/2)
+	cx := float32(base.display_x.pos) + dw/2
+	cy := -(float32(base.display_y.pos) + dh/2)
 
 	// The element's own transform happens around its centre.
 
@@ -157,7 +162,9 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 		// Only frost depends on the size of the div; everything else just scales the unit quad.
 
 		if e.backend_data == nil || e.bg_tex_view_changed() || (e.do_frost() && e.size_changed()) {
-			if err := b.gen_div_backend_data(e, e.flow_w, e.flow_h); err != nil {
+			w, h := e.buffer_size()
+
+			if err := b.gen_div_backend_data(e, w, h); err != nil {
 				return
 			}
 		}
@@ -187,13 +194,13 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 			b.encounter_frost(e)
 		}
 
-		div_mvp := mul_mat(mvp, scale_xy_mat(float32(e.flow_w), float32(e.flow_h)))
+		div_mvp := mul_mat(mvp, scale_xy_mat(dw, dh))
 
 		data.pipeline.Set(b.render_pass, data.bind_group)
 		b.queue.WriteBuffer(data.mvp_buf, 0, wgpu.ToBytes(div_mvp[:]))
 
 		radius := max(float32(e.corner_radius.pos), 0)
-		rounding := [4]float32{float32(e.flow_w), float32(e.flow_h), radius, 0}
+		rounding := [4]float32{dw, dh, radius, 0}
 		b.queue.WriteBuffer(data.rounding_buf, 0, wgpu.ToBytes(rounding[:]))
 		b.render_pass.Draw(6, 1, 0, 0)
 
@@ -352,7 +359,7 @@ func GoUiBackendWgpuRender(
 
 	// Advance animations.
 
-	needs_frame := ui.animate()
+	ui.needs_frame = ui.animate()
 
 	// Do reflow if layout is dirty.
 
@@ -409,11 +416,11 @@ func GoUiBackendWgpuRender(
 
 	var flags C.render_flags_t
 
-	if needs_frame {
+	if ui.needs_frame {
 		flags |= C.RENDER_FLAG_NEEDS_FRAME
 	}
 
-	ui.idle = !needs_frame
+	ui.idle = !ui.needs_frame
 
 	return flags
 }

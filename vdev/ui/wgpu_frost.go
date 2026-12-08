@@ -315,8 +315,8 @@ func (b *WgpuBackend) encounter_frost(d *Div) {
 	}
 
 	frost_params := [7]float32{
-		1. / float32(b.x_res) * float32(d.flow_x),
-		1. / float32(b.y_res) * float32(d.flow_y),
+		1. / float32(b.x_res) * float32(d.display_x.pos),
+		1. / float32(b.y_res) * float32(d.display_y.pos),
 		2. / float32(b.x_res), 2. / float32(b.y_res),
 		float32(b.x_res), float32(b.y_res),
 		WGPU_FROST_SAMPLE_OFF,

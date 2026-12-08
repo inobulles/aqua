@@ -225,6 +225,10 @@ func animate_elem(elem IElem, now time.Time) bool {
 	running = base.rot.update(now) || running
 	running = base.corner_radius.update(now) || running
 
+	for _, a := range base.display_anims() {
+		running = a.update(now) || running
+	}
+
 	if div, ok := elem.(*Div); ok {
 		for _, child := range div.children {
 			running = animate_elem(child, now) || running
@@ -280,4 +284,34 @@ func (a *Anim) process_attrs(prop string, key string, val any) bool {
 	}
 
 	return true
+}
+
+func (e *Elem) display_anims() [4]*Anim {
+	return [4]*Anim{&e.display_x, &e.display_y, &e.display_w, &e.display_h}
+}
+
+func (e *Elem) anim_display_rect() {
+	targets := [4]float64{float64(e.flow_x), float64(e.flow_y), float64(e.flow_w), float64(e.flow_h)}
+	snap := !e.first_presentation || e.parent == nil
+
+	for i, a := range e.display_anims() {
+		if snap {
+			a.set(targets[i])
+			continue
+		}
+
+		a.set_target(targets[i])
+
+		// The layout may change without any animated attribute being set (e.g. because our parent grew and our position/size was relative to that).
+
+		if !a.settled() {
+			e.ui.needs_frame = true
+		}
+	}
+
+	e.first_presentation = true
+}
+
+func (e *Elem) display_size() (float32, float32) {
+	return float32(max(e.display_w.pos, 0)), float32(max(e.display_h.pos, 0))
 }

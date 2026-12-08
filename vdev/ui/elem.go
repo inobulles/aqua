@@ -66,6 +66,14 @@ type Elem struct {
 	flow_x, flow_y int32
 	flow_w, flow_h uint32
 
+	// Position & size the element is displayed at.
+	// This is used for animation.
+	// Record if this is the first presentation as we have nowhere to animate it from.
+
+	display_x, display_y Anim
+	display_w, display_h Anim
+	first_presentation   bool
+
 	// Absolute positioning.
 
 	is_abs bool
@@ -152,6 +160,10 @@ func construct_elem(kind ElemKind, ui *Ui, parent IElem, semantic_str string) El
 		scale:         new_anim(1, AnimCurveElastic),
 		rot:           new_anim(0, AnimCurveElastic),
 		corner_radius: new_anim(DEFAULT_CORNER_RADIUS, AnimCurveElastic),
+		display_x:     new_anim(0, AnimCurveElastic),
+		display_y:     new_anim(0, AnimCurveElastic),
+		display_w:     new_anim(0, AnimCurveElastic),
+		display_h:     new_anim(0, AnimCurveElastic),
 	}
 }
 
