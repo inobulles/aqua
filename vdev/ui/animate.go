@@ -229,6 +229,8 @@ func animate_elem(elem IElem, now time.Time) bool {
 		running = base.bg_colour[i].update(now) || running
 	}
 
+	running = base.shadow.update(now) || running
+
 	for _, a := range base.display_anims() {
 		running = a.update(now) || running
 	}

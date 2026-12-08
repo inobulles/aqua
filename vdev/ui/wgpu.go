@@ -70,11 +70,6 @@ func (b *WgpuBackend) set_attr(elem *Elem, key string, val any) {
 		if prev, _ := elem.get_attr(key).(bool); prev != val.(bool) {
 			b.free_backend_data(elem)
 		}
-	// Same thing if we enable/disable the shadow, as its buffers are created along with the backend data.
-	case "shadow":
-		if prev, _ := elem.get_attr(key).(bool); prev != val.(bool) {
-			b.free_backend_data(elem)
-		}
 	// Same thing if we enable/disable opacity (different pipeline for opaque or non-opaque textures).
 	case "bg.opaque":
 		if prev, _ := elem.get_attr(key).(bool); prev != val.(bool) {
@@ -194,14 +189,23 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 
 		// Draw the shadow behind the div.
 		// This must be done before encountering frost, so that the frost of divs above can see it.
+		// Its buffers are only created the first time it's visible, and kept around after that.
 
-		if data.shadow_bind_group != nil {
+		if e.has_shadow() && data.shadow_bind_group == nil {
+			if err := data.create_shadow(b); err != nil {
+				data.release_shadow()
+			}
+
+			e.backend_data = data
+		}
+
+		if e.has_shadow() && data.shadow_bind_group != nil {
 			radius := max(float32(e.corner_radius.pos), 0)
 			params := [8]float32{
 				dw, dh,
 				radius, SHADOW_EXTENT,
 				0, SHADOW_OFFSET,
-				SHADOW_OPACITY, 0,
+				SHADOW_OPACITY * e.get_attr("shadow").(float32), 0,
 			}
 			b.queue.WriteBuffer(data.shadow_param_buf, 0, wgpu.ToBytes(params[:]))
 

@@ -93,6 +93,9 @@ type Elem struct {
 	// Background colour (RGBA), drawn over frost if enabled.
 	bg_colour [4]Anim
 
+	// Opacity of the drop shadow behind the div, from 0 (no shadow) to 1.
+	shadow Anim
+
 	backend_data any
 }
 
@@ -180,6 +183,8 @@ func construct_elem(kind ElemKind, ui *Ui, parent IElem, semantic_str string) El
 			new_anim(0, AnimCurveElastic),
 			new_anim(0, AnimCurveElastic),
 		},
+
+		shadow: new_anim(0, AnimCurveElastic),
 
 		display_rect_anim: true,
 	}
@@ -283,6 +288,10 @@ func (e *Elem) set_attr(key string, val any) {
 		}
 	}
 
+	if e.shadow.process_attrs("shadow", key, val) {
+		return
+	}
+
 	if e.process_display_rect_attrs(key, val) {
 		return
 	}
@@ -321,6 +330,8 @@ func (e *Elem) get_attr(key string) any {
 		return float32(e.rot.pos)
 	case "corner_radius":
 		return float32(e.corner_radius.pos)
+	case "shadow":
+		return min(max(float32(e.shadow.pos), 0), 1)
 	}
 
 	if i := slices.Index(BG_COLOUR_ATTRIBS[:], key); i >= 0 {
@@ -367,8 +378,7 @@ func (d *Div) frost_visible() bool {
 }
 
 func (d *Div) has_shadow() bool {
-	shadow, _ := d.get_attr("shadow").(bool)
-	return shadow
+	return d.shadow.pos > .5/255
 }
 
 func elem_from_raw(raw C.uintptr_t) any {

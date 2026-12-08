@@ -25,7 +25,7 @@ type WgpuBackendDivData struct {
 	frost *WgpuBackendDivDataFrost
 
 	// Shadow quad, drawn behind the div.
-	// These are nil if the div has no shadow.
+	// These are nil until the div's shadow is first visible.
 
 	shadow_mvp_buf    *wgpu.Buffer
 	shadow_param_buf  *wgpu.Buffer
@@ -60,6 +60,11 @@ func (d *WgpuBackendDivData) release() {
 	if d.frost != nil {
 		d.frost.Release()
 	}
+
+	d.release_shadow()
+}
+
+func (d *WgpuBackendDivData) release_shadow() {
 	if d.shadow_mvp_buf != nil {
 		d.shadow_mvp_buf.Release()
 	}
@@ -69,6 +74,10 @@ func (d *WgpuBackendDivData) release() {
 	if d.shadow_bind_group != nil {
 		d.shadow_bind_group.Release()
 	}
+
+	d.shadow_mvp_buf = nil
+	d.shadow_param_buf = nil
+	d.shadow_bind_group = nil
 }
 
 func (d *WgpuBackendDivData) create_shadow(b *WgpuBackend) error {
@@ -301,15 +310,6 @@ func (b *WgpuBackend) gen_div_backend_data(e *Div, w, h uint32) error {
 
 		data.tex = &WgpuTexture{view: &view}
 		data.tex.CreateSampler(b)
-	}
-
-	// If we have a shadow, create its quad's buffers and bind group.
-
-	if e.has_shadow() {
-		if err = data.create_shadow(b); err != nil {
-			data.release()
-			return err
-		}
 	}
 
 	// Bind group shit.
