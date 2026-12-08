@@ -1,9 +1,35 @@
 // This Source Form is subject to the terms of the AQUA Software License, v. 1.0.
 // Copyright (c) 2026 Aymeric Wibo
 
+#include "buf_fmt.h"
 #include "wm.h"
 
 #include <wlr/interfaces/wlr_output.h>
+#include <wlr/render/drm_format_set.h>
+#include <wlr/render/swapchain.h>
+
+#include <drm_fourcc.h>
+
+#include <assert.h>
+
+static umber_class_t const* cls = NULL;
+
+void wm_vdev_hw_cursor_init(umber_class_t const* _cls) {
+	cls = _cls;
+}
+
+void wm_vdev_destroy_hw_cursor(wm_t* wm) {
+	wlr_swapchain_destroy(wm->hw_cursor.swapchain);
+	wm->hw_cursor.swapchain = NULL;
+}
+
+void wm_vdev_output_init_hw_cursor(output_t* output) {
+	output->hw_cursor = wlr_output_cursor_create(output->output);
+
+	if (output->hw_cursor == NULL) {
+		LOG_W(cls, "Failed to create HW cursor for output %s.", output->output->name);
+	}
+}
 
 // Size to use when outputs don't report any size constraints (e.g. when nested).
 
@@ -58,4 +84,120 @@ void wm_vdev_get_hw_cursor_max_size(wm_t* wm, uint32_t* x_res, uint32_t* y_res) 
 	if (*x_res == UINT32_MAX || *x_res == 0 || *y_res == 0) {
 		*x_res = *y_res = 0;
 	}
+}
+
+int wm_vdev_schedule_hw_cursor_redraw(wm_t* wm, uint32_t x_res, uint32_t y_res, int32_t hotspot_x, int32_t hotspot_y) {
+	uint32_t max_x_res, max_y_res;
+	wm_vdev_get_hw_cursor_max_size(wm, &max_x_res, &max_y_res);
+
+	if (x_res == 0 || y_res == 0 || x_res > max_x_res || y_res > max_y_res) {
+		LOG_E(cls, "Hardware cursor size %ux%u is not supported (maximum is %ux%u).", x_res, y_res, max_x_res, max_y_res);
+		return -1;
+	}
+
+	wm->hw_cursor.x_res = x_res;
+	wm->hw_cursor.y_res = y_res;
+	wm->hw_cursor.hotspot_x = hotspot_x;
+	wm->hw_cursor.hotspot_y = hotspot_y;
+
+	wm->hw_cursor.needs_redraw = true;
+
+	output_t* output;
+
+	wl_list_for_each(output, &wm->outputs, link) {
+		wlr_output_schedule_frame(output->output);
+	}
+
+	return 0;
+}
+
+// TODO Worth making errors communicate to WM that we want software cursor?
+
+void wm_vdev_render_hw_cursor(wm_t* wm) {
+	if (!wm->hw_cursor.needs_redraw) {
+		return;
+	}
+
+	wm->hw_cursor.needs_redraw = false;
+
+	// Make sure we have a correctly-sized swapchain.
+	// TODO Would the requested HW cursor size ever change? Is there a point in this vs just making the buffer once?
+
+	struct wlr_swapchain* const swapchain = wm->hw_cursor.swapchain;
+
+	if (
+		swapchain != NULL &&
+		(uint32_t) swapchain->width == wm->hw_cursor.x_res &&
+		(uint32_t) swapchain->height == wm->hw_cursor.y_res
+	) {
+		goto swapchain_sorted;
+	}
+
+	wm_vdev_destroy_hw_cursor(wm);
+
+	struct wlr_drm_format format = {
+		.format = DRM_FORMAT_ARGB8888, // This is what wlroots expects all cursor plane buffer things to be in.
+		.len = 1,
+		.capacity = 1,
+		.modifiers = (uint64_t[]) {DRM_FORMAT_MOD_LINEAR},
+	};
+
+	wm->hw_cursor.swapchain = wlr_swapchain_create(wm->allocator, wm->hw_cursor.x_res, wm->hw_cursor.y_res, &format);
+
+	if (wm->hw_cursor.swapchain == NULL) {
+		LOG_E(cls, "Failed to create HW cursor swapchain.");
+		return;
+	}
+
+swapchain_sorted:;
+
+	struct wlr_buffer* const buf = wlr_swapchain_acquire(wm->hw_cursor.swapchain);
+
+	if (buf == NULL) {
+		LOG_E(cls, "Failed to acquire HW cursor buffer.");
+		return;
+	}
+
+	struct wlr_vk_image_attribs attribs;
+
+	if (!wlr_vk_buffer_begin_external(wm->wlr_renderer, buf, &attribs)) {
+		LOG_E(cls, "Failed to hand HW cursor buffer over to custom renderer.");
+		wlr_buffer_unlock(buf);
+		return;
+	}
+
+	wm_vdev_track_image(wm, buf, attribs.image);
+
+	redraw_hw_cursor_intr_t const intr = {
+		.intr = INTR_REDRAW_HW_CURSOR,
+		.raw_vk_image = (uintptr_t) attribs.image,
+		.x_res = wm->hw_cursor.x_res,
+		.y_res = wm->hw_cursor.y_res,
+		.format = wm_vdev_buf_fmt_vk_to_wgpu(attribs.format),
+	};
+
+	wm_vdev_interrupt(wm, sizeof intr, &intr);
+
+	// Without a timeline, this sets the buffer's implicit fence (or blocks until drawing is done if that isn't supported).
+	// That's what wlroots waits on before copying the buffer for the cursor plane.
+
+	if (!wlr_vk_renderer_end_external(wm->wlr_renderer, NULL, 0)) {
+		LOG_E(cls, "Failed to take HW cursor buffer back from custom renderer.");
+		wlr_buffer_unlock(buf);
+		return;
+	}
+
+	output_t* output;
+
+	wl_list_for_each(output, &wm->outputs, link) {
+		if (output->hw_cursor == NULL) {
+			continue;
+		}
+
+		if (!wlr_output_cursor_set_buffer(output->hw_cursor, buf, wm->hw_cursor.hotspot_x, wm->hw_cursor.hotspot_y)) {
+			LOG_W(cls, "Failed to set HW cursor buffer on output %s.", output->output->name);
+		}
+	}
+
+	wlr_buffer_unlock(buf);
 }

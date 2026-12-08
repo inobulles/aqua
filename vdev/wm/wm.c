@@ -100,6 +100,7 @@ void wm_vdev_init(umber_class_t const* _cls, umber_class_t const* _cls_wlr) {
 	cls_wlr = _cls_wlr;
 
 	wm_vdev_input_init(_cls);
+	wm_vdev_hw_cursor_init(_cls);
 }
 
 void wm_vdev_interrupt(wm_t* wm, size_t data_size, void const* data) {
@@ -144,7 +145,7 @@ static void image_destroy(struct wl_listener* listener, void* data) {
 	image_free(image);
 }
 
-static void track_image(wm_t* wm, struct wlr_buffer* buf, VkImage vk_image) {
+void wm_vdev_track_image(wm_t* wm, struct wlr_buffer* buf, VkImage vk_image) {
 	image_t* image;
 
 	wl_list_for_each(image, &wm->images, link) {
@@ -225,11 +226,28 @@ static void output_frame_notify(struct wl_listener* listener, void* data) {
 	wm_t* const wm = output->wm;
 	struct wlr_output* const wlr_output = output->output;
 
-	if (!output->needs_render) {
+	// We may need to re-render the HW cursor without re-rendering the rest of the output, so always call this.
+
+	wm_vdev_render_hw_cursor(wm);
+
+	// If nothing needs redrawing but wlroots still wants a frame (e.g. because the HW cursor changed), commit without a new buffer.
+	// The display keeps showing the last frame, and only things like the cursor plane are updated.
+
+	if (!output->needs_redraw) {
+		if (wlr_output->needs_frame) {
+			LOG_V(cls, "Commit output without redrawing.");
+
+			struct wlr_output_state state;
+			wlr_output_state_init(&state);
+
+			wlr_output_commit_state(wlr_output, &state);
+			wlr_output_state_finish(&state);
+		}
+
 		return;
 	}
 
-	output->needs_render = false;
+	output->needs_redraw = false;
 
 	LOG_V(cls, "Initialize output state.");
 
@@ -263,7 +281,7 @@ static void output_frame_notify(struct wl_listener* listener, void* data) {
 		return;
 	}
 
-	track_image(wm, buf, attribs.image);
+	wm_vdev_track_image(wm, buf, attribs.image);
 
 	// Hand over window textures to custom renderer for this frame.
 	// This submits any pending uploads to them, and makes sure wlroots doesn't destroy them until our drawing code is done with them.
@@ -320,7 +338,7 @@ static void output_frame_notify(struct wl_listener* listener, void* data) {
 }
 
 static void schedule_output_frame(output_t* output) {
-	output->needs_render = true;
+	output->needs_redraw = true;
 	wlr_output_schedule_frame(output->output);
 }
 
@@ -336,7 +354,11 @@ static void output_needs_frame_notify(struct wl_listener* listener, void* data) 
 	(void) data;
 
 	output_t* const output = wl_container_of(listener, output, needs_frame);
-	schedule_output_frame(output);
+
+	// This means wlroots needs the output to be committed (e.g. because the HW cursor changed), not necessarily that it needs to be redrawn.
+	// Things which need a redraw call schedule_output_frame() themselves.
+
+	wlr_output_schedule_frame(output->output);
 }
 
 static void new_output(struct wl_listener* listener, void* data) {
@@ -378,6 +400,8 @@ static void new_output(struct wl_listener* listener, void* data) {
 
 	output->wm = wm;
 	output->output = wlr_output;
+
+	wm_vdev_output_init_hw_cursor(output);
 
 	int const drm_fd = wlr_backend_get_drm_fd(wlr_output->backend);
 
@@ -538,7 +562,7 @@ static void redraw_win_iter(struct wlr_surface* surf, int sx, int sy, void* data
 		return;
 	}
 
-	track_image(ctx->toplevel->wm, &surf->buffer->base, attribs.image);
+	wm_vdev_track_image(ctx->toplevel->wm, &surf->buffer->base, attribs.image);
 
 	ctx->intr = realloc(ctx->intr, sizeof *ctx->intr + (ctx->intr->surf_count + 1) * sizeof *ctx->intr->surfs);
 	assert(ctx->intr != NULL);
@@ -1040,6 +1064,8 @@ void wm_vdev_destroy(wm_t* wm) {
 	wl_list_for_each_safe(image, image_tmp, &wm->images, link) {
 		image_free(image); // No point using image_destroy() and alerting client.
 	}
+
+	wm_vdev_destroy_hw_cursor(wm);
 
 	if (wm->display != NULL) {
 		wl_display_destroy_clients(wm->display);

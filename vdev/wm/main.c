@@ -102,6 +102,11 @@ static kos_const_t const CONSTS[] = {
 		.type = KOS_TYPE_U8,
 		.val = {.u8 = INTR_KEY},
 	},
+	{
+		.name = "INTR_REDRAW_HW_CURSOR",
+		.type = KOS_TYPE_U8,
+		.val = {.u8 = INTR_REDRAW_HW_CURSOR},
+	},
 	// clang-format off
 // CONSTS:BEGIN
 	{
@@ -321,6 +326,18 @@ static kos_fn_t const FNS[] = {
 		.param_count = 1,
 		.params = (kos_param_t[]) {
 			{KOS_TYPE_OPAQUE_PTR, "wm"},
+		},
+	},
+	{
+		.name = "schedule_hw_cursor_redraw",
+		.ret_type = KOS_TYPE_VOID,
+		.param_count = 5,
+		.params = (kos_param_t[]) {
+			{KOS_TYPE_OPAQUE_PTR, "wm"},
+			{KOS_TYPE_U32, "x_res"},
+			{KOS_TYPE_U32, "y_res"},
+			{KOS_TYPE_I32, "hotspot_x"},
+			{KOS_TYPE_I32, "hotspot_y"},
 		},
 	},
 };
@@ -572,6 +589,21 @@ static void call(kos_cookie_t cookie, uint64_t vdev_id, uint64_t conn_id, uint64
 		wm_vdev_get_hw_cursor_max_size(wm, &x_res, &y_res);
 
 		notif.call_ret.ret.u32 = fn_id == 14 ? x_res : y_res;
+		break;
+	}
+	case 16: { // schedule_hw_cursor_redraw
+		wm_t* const wm = vdriver_unwrap_local_opaque_ptr(args[0].opaque_ptr);
+
+		if (wm == NULL) {
+			LOG_E(cls, "Tried to schedule hardware cursor redraw on non-local or NULL WM.");
+			notif.kind = KOS_NOTIF_CALL_FAIL;
+			break;
+		}
+
+		if (wm_vdev_schedule_hw_cursor_redraw(wm, args[1].u32, args[2].u32, args[3].i32, args[4].i32) < 0) {
+			notif.kind = KOS_NOTIF_CALL_FAIL;
+		}
+
 		break;
 	}
 	default:

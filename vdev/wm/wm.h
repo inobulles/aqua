@@ -30,6 +30,8 @@
 #include <wlr/types/wlr_xdg_shell.h>
 #include <wlr/util/log.h>
 
+#include <vulkan/vulkan_core.h>
+
 #include <webgpu/webgpu.h>
 #include <webgpu/wgpu.h>
 
@@ -132,6 +134,18 @@ typedef struct {
 	// Tracking stuff.
 
 	struct wl_list images;
+
+	// Hardware cursor stuff (see hw_cursor.c).
+	// The app draws the cursor into buffers from this swapchain, which are then set as each output's cursor.
+
+	struct {
+		bool needs_redraw;
+
+		uint32_t x_res, y_res;
+		int32_t hotspot_x, hotspot_y;
+
+		struct wlr_swapchain* swapchain;
+	} hw_cursor;
 } wm_t;
 
 typedef struct {
@@ -143,7 +157,12 @@ typedef struct {
 	struct wlr_drm_syncobj_timeline* timeline;
 	uint64_t timeline_point;
 
-	bool needs_render;
+	// Set when the output's contents need to be redrawn.
+	// If this isn't set, the output may still need to be committed without being redrawn (wlr_output.needs_frame), e.g. when only the HW cursor changed.
+
+	bool needs_redraw;
+
+	struct wlr_output_cursor* hw_cursor;
 
 	struct wl_listener frame;
 	struct wl_listener needs_frame;
@@ -174,7 +193,16 @@ typedef enum : uint8_t {
 	INTR_MOUSE_AXIS,
 	INTR_GESTURE,
 	INTR_KEY,
+	INTR_REDRAW_HW_CURSOR,
 } intr_t;
+
+typedef struct __attribute__((packed)) {
+	intr_t intr;
+	uint64_t raw_vk_image;
+	uint32_t x_res;
+	uint32_t y_res;
+	uint32_t format; // WGPUTextureFormat.
+} redraw_hw_cursor_intr_t;
 
 typedef enum : uint8_t {
 	AXIS_SOURCE_WHEEL,
@@ -214,6 +242,7 @@ void wm_vdev_loop(wm_t* wm);
 backend_t wm_vdev_get_backend(wm_t* wm);
 
 void wm_vdev_interrupt(wm_t* wm, size_t data_size, void const* data);
+void wm_vdev_track_image(wm_t* wm, struct wlr_buffer* buf, VkImage vk_image);
 void wm_vdev_schedule_frame(wm_t* wm);
 void wm_vdev_focus_toplevel(toplevel_t* toplevel);
 
@@ -255,4 +284,10 @@ void wm_vdev_toplevel_close(toplevel_t* toplevel);
 
 // Hardware cursor stuff (hw_cursor.c).
 
+void wm_vdev_hw_cursor_init(umber_class_t const* cls);
+void wm_vdev_destroy_hw_cursor(wm_t* wm);
+void wm_vdev_output_init_hw_cursor(output_t* output);
+
 void wm_vdev_get_hw_cursor_max_size(wm_t* wm, uint32_t* x_res, uint32_t* y_res);
+int wm_vdev_schedule_hw_cursor_redraw(wm_t* wm, uint32_t x_res, uint32_t y_res, int32_t hotspot_x, int32_t hotspot_y);
+void wm_vdev_render_hw_cursor(wm_t* wm);
