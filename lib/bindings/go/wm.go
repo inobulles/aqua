@@ -357,6 +357,10 @@ func (w *Wm) ScheduleHwCursorRedraw(x_res, y_res uint32, hotspot_x, hotspot_y in
 	) == 0
 }
 
+func (w *Wm) SetHwCursorPos(x, y float64) {
+	C.wm_set_hw_cursor_pos(w.wm, C.double(x), C.double(y))
+}
+
 func (w *Wm) ScheduleFrame() {
 	C.wm_schedule_frame(w.wm)
 }
