@@ -138,6 +138,29 @@ typedef void (*wm_redraw_win_cb_t)(
 typedef void (*wm_destroy_image_cb_t)(wm_t wm, void* raw_image, void* data);
 
 /**
+ * WM hardware cursor redraw event callback.
+ *
+ * This is called at the start of a frame after {@link wm_schedule_hw_cursor_redraw}, with an image to draw the cursor into.
+ * Drawing must be submitted before the callback returns, and the image must be left in the colour attachment layout (which WebGPU does when rendering to it).
+ * Like for other images, {@link wm_destroy_image_cb_t} is called when it is about to be destroyed.
+ *
+ * @param wm The WM object.
+ * @param raw_vk_image Raw Vulkan image which we have to draw the cursor to, with premultiplied alpha.
+ * @param x_res The image's X resolution, as passed to {@link wm_schedule_hw_cursor_redraw}.
+ * @param y_res The image's Y resolution, as passed to {@link wm_schedule_hw_cursor_redraw}.
+ * @param format WebGPU texture format (WGPUTextureFormat) the image should be imported as.
+ * @param data User-defined data passed to the callback. This is set when registering the callback with {@link wm_register_redraw_hw_cursor_cb}.
+ */
+typedef void (*wm_redraw_hw_cursor_cb_t)(
+	wm_t wm,
+	void* raw_vk_image,
+	uint32_t x_res,
+	uint32_t y_res,
+	uint32_t format,
+	void* data
+);
+
+/**
  * Modifier key bitmask.
  *
  * Passed to input event callbacks to indicate which modifiers were held when the event happened.
@@ -451,6 +474,17 @@ void wm_register_redraw_win_cb(wm_t wm, wm_redraw_win_cb_t cb, void* data);
 void wm_register_destroy_image_cb(wm_t wm, wm_destroy_image_cb_t cb, void* data);
 
 /**
+ * Register a hardware cursor redraw callback.
+ *
+ * These will be called when the cursor should be drawn, after asking for it with {@link wm_schedule_hw_cursor_redraw}.
+ *
+ * @param wm The WM to register the callback for.
+ * @param cb The callback to register.
+ * @param data User-defined data passed to the callback.
+ */
+void wm_register_redraw_hw_cursor_cb(wm_t wm, wm_redraw_hw_cursor_cb_t cb, void* data);
+
+/**
  * Register a mouse motion callback.
  *
  * These will be called whenever the pointer moves.
@@ -535,6 +569,22 @@ wm_backend_t wm_get_backend(wm_t wm);
  * @return 0 on success, -1 if hardware cursors aren't supported or if the call failed.
  */
 int wm_get_hw_cursor_max_size(wm_t wm, uint32_t* x_res, uint32_t* y_res);
+
+/**
+ * Ask for the hardware cursor to be drawn.
+ *
+ * At the start of the next frame, the hardware cursor redraw callback (see {@link wm_register_redraw_hw_cursor_cb}) is called with an image to draw the cursor into, which is then shown as the cursor.
+ * This only needs to be called when the cursor's appearance changes, not when it moves.
+ * This can be called from within the hardware cursor redraw callback (e.g. to keep animating), in which case the cursor is drawn again on the next frame.
+ *
+ * @param wm The WM object.
+ * @param x_res X resolution of the cursor. This must not be larger than what {@link wm_get_hw_cursor_max_size} returns.
+ * @param y_res Y resolution of the cursor. This must not be larger than what {@link wm_get_hw_cursor_max_size} returns.
+ * @param hotspot_x X position within the cursor of the point which is at the cursor's position (e.g. its tip for an arrow, or its centre for a circle).
+ * @param hotspot_y Y position within the cursor of the point which is at the cursor's position.
+ * @return 0 on success, -1 if hardware cursors aren't supported, the size is too large, or the call failed.
+ */
+int wm_schedule_hw_cursor_redraw(wm_t wm, uint32_t x_res, uint32_t y_res, int32_t hotspot_x, int32_t hotspot_y);
 
 /**
  * Ask for a new frame to be rendered.

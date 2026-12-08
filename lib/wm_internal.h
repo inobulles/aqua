@@ -29,6 +29,9 @@ struct wm_t {
 	void* destroy_image_data;
 	wm_destroy_image_cb_t destroy_image;
 
+	void* redraw_hw_cursor_data;
+	wm_redraw_hw_cursor_cb_t redraw_hw_cursor;
+
 	void* mouse_motion_data;
 	wm_mouse_motion_cb_t mouse_motion;
 

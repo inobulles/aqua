@@ -37,6 +37,7 @@ struct wm_ctx_t {
 		uint32_t INTR_MOUSE_AXIS;
 		uint32_t INTR_GESTURE;
 		uint32_t INTR_KEY;
+		uint32_t INTR_REDRAW_HW_CURSOR;
 		// clang-format off
 // CONST_FIELDS:BEGIN
 		uint32_t MOD_SHIFT;
@@ -72,6 +73,7 @@ struct wm_ctx_t {
 		uint32_t win_close;
 		uint32_t get_hw_cursor_max_x_res;
 		uint32_t get_hw_cursor_max_y_res;
+		uint32_t schedule_hw_cursor_redraw;
 	} fns;
 
 	bool last_success;
@@ -196,6 +198,10 @@ static void notif_conn(kos_notif_t const* notif, void* data) {
 
 		if (strcmp(name, "INTR_KEY") == 0) {
 			ctx->consts.INTR_KEY = c->val.u8;
+		}
+
+		if (strcmp(name, "INTR_REDRAW_HW_CURSOR") == 0) {
+			ctx->consts.INTR_REDRAW_HW_CURSOR = c->val.u8;
 		}
 
 		// clang-format off
@@ -482,6 +488,24 @@ static void notif_conn(kos_notif_t const* notif, void* data) {
 		) {
 			ctx->fns.get_hw_cursor_max_y_res = i;
 		}
+
+		if (
+			strcmp(name, "schedule_hw_cursor_redraw") == 0 &&
+			fn->ret_type == KOS_TYPE_VOID &&
+			fn->param_count == 5 &&
+			fn->params[0].type == KOS_TYPE_OPAQUE_PTR &&
+			strcmp((char*) fn->params[0].name, "wm") == 0 &&
+			fn->params[1].type == KOS_TYPE_U32 &&
+			strcmp((char*) fn->params[1].name, "x_res") == 0 &&
+			fn->params[2].type == KOS_TYPE_U32 &&
+			strcmp((char*) fn->params[2].name, "y_res") == 0 &&
+			fn->params[3].type == KOS_TYPE_I32 &&
+			strcmp((char*) fn->params[3].name, "hotspot_x") == 0 &&
+			fn->params[4].type == KOS_TYPE_I32 &&
+			strcmp((char*) fn->params[4].name, "hotspot_y") == 0
+		) {
+			ctx->fns.schedule_hw_cursor_redraw = i;
+		}
 	}
 
 	for (size_t i = 0; i < sizeof ctx->fns / sizeof(uint32_t); i++) {
@@ -590,6 +614,11 @@ void wm_register_redraw_cb(wm_t wm, wm_redraw_cb_t cb, void* data) {
 void wm_register_destroy_image_cb(wm_t wm, wm_destroy_image_cb_t cb, void* data) {
 	wm->destroy_image = cb;
 	wm->destroy_image_data = data;
+}
+
+void wm_register_redraw_hw_cursor_cb(wm_t wm, wm_redraw_hw_cursor_cb_t cb, void* data) {
+	wm->redraw_hw_cursor = cb;
+	wm->redraw_hw_cursor_data = data;
 }
 
 void wm_register_new_win_cb(wm_t wm, wm_new_win_cb_t cb, void* data) {
@@ -922,6 +951,29 @@ int wm_get_hw_cursor_max_size(wm_t wm, uint32_t* x_res, uint32_t* y_res) {
 	return 0;
 }
 
+int wm_schedule_hw_cursor_redraw(wm_t wm, uint32_t x_res, uint32_t y_res, int32_t hotspot_x, int32_t hotspot_y) {
+	wm_ctx_t const ctx = wm->ctx;
+
+	if (ctx == NULL || !ctx->is_conn) {
+		LOG_E(cls, "No context or not connected.");
+		return -1;
+	}
+
+	kos_val_t const args[] = {
+		{.opaque_ptr = wm->opaque_ptr},
+		{.u32 = x_res},
+		{.u32 = y_res},
+		{.i32 = hotspot_x},
+		{.i32 = hotspot_y},
+	};
+
+	ctx->last_cookie = kos_vdev_call(ctx->conn_id, ctx->fns.schedule_hw_cursor_redraw, args);
+	ctx->last_success = false;
+	kos_flush(true);
+
+	return ctx->last_success ? 0 : -1;
+}
+
 void wm_schedule_frame(wm_t wm) {
 	wm_ctx_t const ctx = wm->ctx;
 
@@ -948,6 +1000,14 @@ typedef struct __attribute__((packed)) {
 	uint32_t x_res;
 	uint32_t y_res;
 } intr_redraw_t;
+
+typedef struct __attribute__((packed)) {
+	intr_generic_t generic;
+	uint64_t raw_vk_image;
+	uint32_t x_res;
+	uint32_t y_res;
+	uint32_t format;
+} intr_redraw_hw_cursor_t;
 
 typedef struct __attribute__((packed)) {
 	intr_generic_t generic;
@@ -1286,6 +1346,26 @@ static void interrupt(kos_notif_t const* notif, void* data) {
 				gesture->cancelled,
 				conv_mods(ctx, gesture->mods),
 				wm->gesture_data
+			);
+		}
+	}
+
+	else if (intr->type == ctx->consts.INTR_REDRAW_HW_CURSOR) {
+		intr_redraw_hw_cursor_t const* const redraw = notif->interrupt.data;
+
+		if (notif->interrupt.data_size < sizeof *redraw) {
+			LOG_E(cls, "TODO Error message.");
+			return;
+		}
+
+		if (wm->redraw_hw_cursor != NULL) {
+			wm->redraw_hw_cursor(
+				wm,
+				(void*) (uintptr_t) redraw->raw_vk_image,
+				redraw->x_res,
+				redraw->y_res,
+				redraw->format,
+				wm->redraw_hw_cursor_data
 			);
 		}
 	}
