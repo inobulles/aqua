@@ -7,6 +7,7 @@ package main
 
 import (
 	_ "embed"
+	"slices"
 
 	"obiw.ac/aqua/wgpu"
 )
@@ -193,9 +194,7 @@ func (b *WgpuBackend) find_last_frost(d *Div) *Div {
 	// Check if any of our children (which are gonna be in front of us so last to be rendered) are frosted.
 	// This is a DFS that goes front to back.
 
-	for i := len(d.children) - 1; i >= 0; i-- {
-		child := d.children[i]
-
+	for _, child := range slices.Backward(d.children) {
 		if child.ElemBase().kind == ElemKindDiv {
 			frost := b.find_last_frost(child.(*Div))
 
