@@ -225,6 +225,10 @@ func animate_elem(elem IElem, now time.Time) bool {
 	running = base.rot.update(now) || running
 	running = base.corner_radius.update(now) || running
 
+	for i := range base.bg_colour {
+		running = base.bg_colour[i].update(now) || running
+	}
+
 	for _, a := range base.display_anims() {
 		running = a.update(now) || running
 	}

@@ -184,19 +184,10 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 
 		// Colour is drawn over everything else (also over textures and frost), so it defaults to fully transparent.
 
-		colour := [4]float32{0, 0, 0, 0}
+		var colour [4]float32
 
-		if r := elem.ElemBase().get_attr("bg.r"); r != nil {
-			colour[0] = r.(float32)
-		}
-		if g := elem.ElemBase().get_attr("bg.g"); g != nil {
-			colour[1] = g.(float32)
-		}
-		if b := elem.ElemBase().get_attr("bg.b"); b != nil {
-			colour[2] = b.(float32)
-		}
-		if a := elem.ElemBase().get_attr("bg.a"); a != nil {
-			colour[3] = a.(float32)
+		for i, channel := range BG_COLOUR_ATTRIBS {
+			colour[i] = elem.ElemBase().get_attr(channel).(float32)
 		}
 
 		b.queue.WriteBuffer(data.colour_buf, 0, wgpu.ToBytes(colour[:]))

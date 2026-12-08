@@ -1,5 +1,5 @@
 // This Source Form is subject to the terms of the AQUA Software License, v. 1.0.
-// Copyright (c) 2025 Aymeric Wibo
+// Copyright (c) 2025-2026 Aymeric Wibo
 
 package main
 
@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"runtime/cgo"
+	"slices"
 	"unsafe"
 )
 
@@ -89,6 +90,9 @@ type Elem struct {
 	// Corner radius, in pixels.
 	corner_radius Anim
 
+	// Background colour (RGBA), drawn over frost if enabled.
+	bg_colour [4]Anim
+
 	backend_data any
 }
 
@@ -145,6 +149,9 @@ type Div struct {
 
 const DEFAULT_CORNER_RADIUS = 20 // pixels
 
+// In the order of Elem.bg_colour (so we can index it).
+var BG_COLOUR_ATTRIBS = [4]string{"bg.r", "bg.g", "bg.b", "bg.a"}
+
 func construct_elem(kind ElemKind, ui *Ui, parent IElem, semantic_str string) Elem {
 	return Elem{
 		kind:         kind,
@@ -166,6 +173,13 @@ func construct_elem(kind ElemKind, ui *Ui, parent IElem, semantic_str string) El
 		display_y:     new_anim(0, AnimCurveElastic),
 		display_w:     new_anim(0, AnimCurveElastic),
 		display_h:     new_anim(0, AnimCurveElastic),
+
+		bg_colour: [4]Anim{
+			new_anim(0, AnimCurveElastic),
+			new_anim(0, AnimCurveElastic),
+			new_anim(0, AnimCurveElastic),
+			new_anim(0, AnimCurveElastic),
+		},
 
 		display_rect_anim: true,
 	}
@@ -263,6 +277,12 @@ func (e *Elem) set_attr(key string, val any) {
 		return
 	}
 
+	for i, channel := range BG_COLOUR_ATTRIBS {
+		if e.bg_colour[i].process_attrs(channel, key, val) {
+			return
+		}
+	}
+
 	if e.process_display_rect_attrs(key, val) {
 		return
 	}
@@ -303,6 +323,10 @@ func (e *Elem) get_attr(key string) any {
 		return float32(e.corner_radius.pos)
 	}
 
+	if i := slices.Index(BG_COLOUR_ATTRIBS[:], key); i >= 0 {
+		return min(max(float32(e.bg_colour[i].pos), 0), 1)
+	}
+
 	if v, ok := e.attrs[key]; ok {
 		return v
 	}
@@ -339,8 +363,7 @@ func (d *Div) frost_visible() bool {
 		return false
 	}
 
-	a, _ := d.get_attr("bg.a").(float32)
-	return a < 1
+	return d.bg_colour[3].pos < 1-.5/255
 }
 
 func (d *Div) has_shadow() bool {
