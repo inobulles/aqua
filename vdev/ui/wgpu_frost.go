@@ -15,6 +15,8 @@ import (
 const WGPU_FROST_DOWNSAMPLE_STEPS = 3
 const WGPU_FROST_SAMPLE_OFF = 5
 
+var WGPU_FROST_DOWNSAMPLE_FACTORS = [WGPU_FROST_DOWNSAMPLE_STEPS]uint32{3, 2, 2}
+
 type WgpuBackendFrost struct {
 	kawase_down_pipeline *Pipeline
 	kawase_up_pipeline   *Pipeline
@@ -134,8 +136,8 @@ func (d *WgpuBackendDivData) create_frost(b *WgpuBackend, w, h uint32) error {
 	cur_w, cur_h := w, h
 
 	for i := range WGPU_FROST_DOWNSAMPLE_STEPS { // XXX This number looks good for the radius we want, but this will have to be configurable in the future.
-		cur_w /= 2
-		cur_h /= 2
+		cur_w /= WGPU_FROST_DOWNSAMPLE_FACTORS[i]
+		cur_h /= WGPU_FROST_DOWNSAMPLE_FACTORS[i]
 
 		if cur_w < 1 {
 			cur_w = 1
@@ -175,7 +177,7 @@ func (d *WgpuBackendDivData) create_frost(b *WgpuBackend, w, h uint32) error {
 		return err
 	}
 
-	res_x, res_y := float32(w/2), float32(h/2)
+	res_x, res_y := float32(f.res_x[0]), float32(f.res_y[0])
 	frost_params := [7]float32{0, 0, 0, 0, res_x, res_y, WGPU_FROST_SAMPLE_OFF}
 
 	b.queue.WriteBuffer(f.final_frost_param_buf, 0, wgpu.ToBytes(frost_params[:]))
@@ -316,7 +318,7 @@ func (b *WgpuBackend) encounter_frost(d *Div) {
 	frost_params := [7]float32{
 		1. / float32(b.x_res) * float32(d.display_x.pos),
 		1. / float32(b.y_res) * float32(d.display_y.pos),
-		2. / float32(b.x_res), 2. / float32(b.y_res),
+		float32(WGPU_FROST_DOWNSAMPLE_FACTORS[0]) / float32(b.x_res), float32(WGPU_FROST_DOWNSAMPLE_FACTORS[0]) / float32(b.y_res),
 		float32(b.x_res), float32(b.y_res),
 		WGPU_FROST_SAMPLE_OFF,
 	}
