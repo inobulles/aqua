@@ -226,7 +226,7 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 			b.render_pass.Draw(6, 1, 0, 0)
 		}
 
-		if data.tex != nil && e.do_frost() {
+		if data.tex != nil && e.frost_visible() {
 			b.encounter_frost(e)
 		}
 

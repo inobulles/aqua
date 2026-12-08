@@ -208,7 +208,7 @@ func (b *WgpuBackend) find_last_frost(d *Div) *Div {
 
 	// See if we are frosted ourselves.
 
-	if d.do_frost() {
+	if d.frost_visible() {
 		return d
 	}
 

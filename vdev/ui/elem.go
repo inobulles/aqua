@@ -334,6 +334,15 @@ func (d *Div) do_frost() bool {
 	return has_raster || d.get_attr("bg.wgpu_tex_view") != nil
 }
 
+func (d *Div) frost_visible() bool {
+	if !d.do_frost() {
+		return false
+	}
+
+	a, _ := d.get_attr("bg.a").(float32)
+	return a < 1
+}
+
 func (d *Div) has_shadow() bool {
 	shadow, _ := d.get_attr("shadow").(bool)
 	return shadow
