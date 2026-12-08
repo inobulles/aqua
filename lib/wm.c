@@ -74,6 +74,7 @@ struct wm_ctx_t {
 		uint32_t get_hw_cursor_max_x_res;
 		uint32_t get_hw_cursor_max_y_res;
 		uint32_t schedule_hw_cursor_redraw;
+		uint32_t set_hw_cursor_pos;
 	} fns;
 
 	bool last_success;
@@ -505,6 +506,20 @@ static void notif_conn(kos_notif_t const* notif, void* data) {
 			strcmp((char*) fn->params[4].name, "hotspot_y") == 0
 		) {
 			ctx->fns.schedule_hw_cursor_redraw = i;
+		}
+
+		if (
+			strcmp(name, "set_hw_cursor_pos") == 0 &&
+			fn->ret_type == KOS_TYPE_VOID &&
+			fn->param_count == 3 &&
+			fn->params[0].type == KOS_TYPE_OPAQUE_PTR &&
+			strcmp((char*) fn->params[0].name, "wm") == 0 &&
+			fn->params[1].type == KOS_TYPE_F64 &&
+			strcmp((char*) fn->params[1].name, "x") == 0 &&
+			fn->params[2].type == KOS_TYPE_F64 &&
+			strcmp((char*) fn->params[2].name, "y") == 0
+		) {
+			ctx->fns.set_hw_cursor_pos = i;
 		}
 	}
 
@@ -972,6 +987,24 @@ int wm_schedule_hw_cursor_redraw(wm_t wm, uint32_t x_res, uint32_t y_res, int32_
 	kos_flush(true);
 
 	return ctx->last_success ? 0 : -1;
+}
+
+void wm_set_hw_cursor_pos(wm_t wm, double x, double y) {
+	wm_ctx_t const ctx = wm->ctx;
+
+	if (ctx == NULL || !ctx->is_conn) {
+		LOG_E(cls, "No context or not connected.");
+		return;
+	}
+
+	kos_val_t const args[] = {
+		{.opaque_ptr = wm->opaque_ptr},
+		{.f64 = x},
+		{.f64 = y},
+	};
+
+	ctx->last_cookie = kos_vdev_call(ctx->conn_id, ctx->fns.set_hw_cursor_pos, args);
+	kos_flush(true);
 }
 
 void wm_schedule_frame(wm_t wm) {

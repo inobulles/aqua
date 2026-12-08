@@ -587,6 +587,19 @@ int wm_get_hw_cursor_max_size(wm_t wm, uint32_t* x_res, uint32_t* y_res);
 int wm_schedule_hw_cursor_redraw(wm_t wm, uint32_t x_res, uint32_t y_res, int32_t hotspot_x, int32_t hotspot_y);
 
 /**
+ * Move the hardware cursor.
+ *
+ * The cursor's hotspot (see {@link wm_schedule_hw_cursor_redraw}) is placed at this position.
+ * This doesn't redraw anything, so it's cheap to call on every mouse motion event.
+ * When running nested, the parent compositor draws the cursor at its own pointer's position instead, so this has no effect.
+ *
+ * @param wm The WM object.
+ * @param x X position of the cursor on the display, in pixels.
+ * @param y Y position of the cursor on the display, in pixels.
+ */
+void wm_set_hw_cursor_pos(wm_t wm, double x, double y);
+
+/**
  * Ask for a new frame to be rendered.
  *
  * The WM only redraws when something asks it to or when window contents change, so the redraw callback (see {@link wm_register_redraw_cb}) is only called after this.
