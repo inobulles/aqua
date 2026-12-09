@@ -21,6 +21,24 @@ func mul_mat(a [4][4]float32, b [4][4]float32) [4][4]float32 {
 	return res
 }
 
+// Whether the unit quad is entirely outside of clip space once transformed by m.
+
+func quad_offscreen(m [4][4]float32) bool {
+	left, right, below, above := true, true, true, true
+
+	for _, c := range [4][2]float32{{-.5, -.5}, {.5, -.5}, {-.5, .5}, {.5, .5}} {
+		x := m[0][0]*c[0] + m[1][0]*c[1] + m[3][0]
+		y := m[0][1]*c[0] + m[1][1]*c[1] + m[3][1]
+
+		left = left && x < -1
+		right = right && x > 1
+		below = below && y < -1
+		above = above && y > 1
+	}
+
+	return left || right || below || above
+}
+
 func identity_mat() [4][4]float32 {
 	return [4][4]float32{
 		{1, 0, 0, 0},

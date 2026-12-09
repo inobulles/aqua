@@ -161,6 +161,11 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 		b.regular_pipeline.Set(b.render_pass, data.bind_group)
 
 		text_mvp := mul_mat(mvp, scale_xy_mat(float32(data.w), float32(data.h)))
+
+		if quad_offscreen(text_mvp) {
+			return
+		}
+
 		b.queue.WriteBuffer(data.mvp_buf, 0, wgpu.ToBytes(text_mvp[:]))
 
 		b.render_pass.Draw(6, 1, 0, 0)
@@ -187,11 +192,20 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 
 		b.queue.WriteBuffer(data.colour_buf, 0, wgpu.ToBytes(colour[:]))
 
+		div_mvp := mul_mat(mvp, scale_xy_mat(dw, dh))
+		shadow_mvp := mul_mat(mvp, mul_mat(
+			translate_mat(0, -SHADOW_OFFSET),
+			scale_xy_mat(dw+2*SHADOW_EXTENT, dh+2*SHADOW_EXTENT),
+		))
+
+		div_offscreen := quad_offscreen(div_mvp)
+		shadow_offscreen := quad_offscreen(shadow_mvp)
+
 		// Draw the shadow behind the div.
 		// This must be done before encountering frost, so that the frost of divs above can see it.
 		// Its buffers are only created the first time it's visible, and kept around after that.
 
-		if e.has_shadow() && data.shadow_bind_group == nil {
+		if !shadow_offscreen && e.has_shadow() && data.shadow_bind_group == nil {
 			if err := data.create_shadow(b); err != nil {
 				data.release_shadow()
 			}
@@ -199,7 +213,7 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 			e.backend_data = data
 		}
 
-		if e.has_shadow() && data.shadow_bind_group != nil {
+		if !shadow_offscreen && e.has_shadow() && data.shadow_bind_group != nil {
 			radius := max(float32(e.corner_radius.pos), 0)
 			params := [8]float32{
 				dw, dh,
@@ -208,32 +222,27 @@ func (b *WgpuBackend) render(elem IElem, parent [4][4]float32) {
 				SHADOW_OPACITY * e.get_attr("shadow").(float32), 0,
 			}
 			b.queue.WriteBuffer(data.shadow_param_buf, 0, wgpu.ToBytes(params[:]))
-
-			// The shadow rectangle is shifted down (negative Y in world space) and its quad is grown by the extent on all sides.
-
-			shadow_mvp := mul_mat(mvp, mul_mat(
-				translate_mat(0, -SHADOW_OFFSET),
-				scale_xy_mat(dw+2*SHADOW_EXTENT, dh+2*SHADOW_EXTENT),
-			))
 			b.queue.WriteBuffer(data.shadow_mvp_buf, 0, wgpu.ToBytes(shadow_mvp[:]))
 
 			b.shadow_pipeline.Set(b.render_pass, data.shadow_bind_group)
 			b.render_pass.Draw(6, 1, 0, 0)
 		}
 
-		if data.tex != nil && e.frost_visible() {
+		// XXX The last frost element is the one which blits the final result to the swapchain, so we can't skip it even if offscreen.
+
+		if data.tex != nil && e.frost_visible() && (!div_offscreen || e == b.last_frost) {
 			b.encounter_frost(e)
 		}
 
-		div_mvp := mul_mat(mvp, scale_xy_mat(dw, dh))
+		if !div_offscreen {
+			data.pipeline.Set(b.render_pass, data.bind_group)
+			b.queue.WriteBuffer(data.mvp_buf, 0, wgpu.ToBytes(div_mvp[:]))
 
-		data.pipeline.Set(b.render_pass, data.bind_group)
-		b.queue.WriteBuffer(data.mvp_buf, 0, wgpu.ToBytes(div_mvp[:]))
-
-		radius := max(float32(e.corner_radius.pos), 0)
-		rounding := [4]float32{dw, dh, radius, 0}
-		b.queue.WriteBuffer(data.rounding_buf, 0, wgpu.ToBytes(rounding[:]))
-		b.render_pass.Draw(6, 1, 0, 0)
+			radius := max(float32(e.corner_radius.pos), 0)
+			rounding := [4]float32{dw, dh, radius, 0}
+			b.queue.WriteBuffer(data.rounding_buf, 0, wgpu.ToBytes(rounding[:]))
+			b.render_pass.Draw(6, 1, 0, 0)
+		}
 
 		// Render children.
 
