@@ -210,13 +210,19 @@ static void begin_external_iter(struct wlr_surface* surf, int sx, int sy, void* 
 	}
 }
 
-static void send_frame_done_iter(struct wlr_surface* surf, int sx, int sy, void* data) {
-	struct timespec const* const now = data;
+typedef struct {
+	struct wlr_output* output;
+	struct timespec now;
+} frame_done_ctx_t;
+
+static void frame_done_iter(struct wlr_surface* surf, int sx, int sy, void* data) {
+	frame_done_ctx_t const* const ctx = data;
 
 	(void) sx;
 	(void) sy;
 
-	wlr_surface_send_frame_done(surf, now);
+	wlr_surface_send_enter(surf, ctx->output);
+	wlr_surface_send_frame_done(surf, &ctx->now);
 }
 
 static void output_frame_notify(struct wl_listener* listener, void* data) {
@@ -329,11 +335,11 @@ static void output_frame_notify(struct wl_listener* listener, void* data) {
 	// Let clients know they can draw their next frame.
 	// TODO We should really only be doing this for the surfaces that are visible. Those completely obscured should not be updated, and we should have an API for this from the app.
 
-	struct timespec now;
-	clock_gettime(CLOCK_MONOTONIC, &now);
+	frame_done_ctx_t ctx = {.output = wlr_output};
+	clock_gettime(CLOCK_MONOTONIC, &ctx.now);
 
 	wl_list_for_each(win, &wm->toplevels, link) {
-		wlr_surface_for_each_surface(win->xdg_toplevel->base->surface, send_frame_done_iter, &now);
+		wlr_surface_for_each_surface(win->xdg_toplevel->base->surface, frame_done_iter, &ctx);
 	}
 }
 
