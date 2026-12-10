@@ -21,6 +21,7 @@ extern void go_lib_bindings_wm_redraw_win_cb(
 	wm_win_t win,
 	uint32_t x_res,
 	uint32_t y_res,
+	bool size_acked,
 	size_t surf_count,
 	wm_surf_t* surfs,
 	void* data
@@ -498,13 +499,14 @@ type WmSurf struct {
 	Opaque bool
 }
 
-type WmRedrawWinCb func(win WmWin, x_res, y_res uint32, surfs []WmSurf)
+type WmRedrawWinCb func(win WmWin, x_res, y_res uint32, size_acked bool, surfs []WmSurf)
 
 //export go_lib_bindings_wm_redraw_win_cb
 func go_lib_bindings_wm_redraw_win_cb(
 	_ C.wm_t,
 	win C.wm_win_t,
 	x_res, y_res C.uint32_t,
+	size_acked C.bool,
 	surf_count C.size_t,
 	c_surfs *C.wm_surf_t,
 	data unsafe.Pointer,
@@ -531,7 +533,7 @@ func go_lib_bindings_wm_redraw_win_cb(
 		}
 	}
 
-	cb(WmWin(win), uint32(x_res), uint32(y_res), surfs)
+	cb(WmWin(win), uint32(x_res), uint32(y_res), bool(size_acked), surfs)
 }
 
 func (w *Wm) RegisterRedrawWinCb(cb WmRedrawWinCb) {
