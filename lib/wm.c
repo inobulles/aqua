@@ -75,6 +75,7 @@ struct wm_ctx_t {
 		uint32_t get_hw_cursor_max_y_res;
 		uint32_t schedule_hw_cursor_redraw;
 		uint32_t set_hw_cursor_pos;
+		uint32_t win_hint_visible;
 	} fns;
 
 	bool last_success;
@@ -521,6 +522,18 @@ static void notif_conn(kos_notif_t const* notif, void* data) {
 		) {
 			ctx->fns.set_hw_cursor_pos = i;
 		}
+
+		if (
+			strcmp(name, "win_hint_visible") == 0 &&
+			fn->ret_type == KOS_TYPE_VOID &&
+			fn->param_count == 2 &&
+			fn->params[0].type == KOS_TYPE_OPAQUE_PTR &&
+			strcmp((char*) fn->params[0].name, "win") == 0 &&
+			fn->params[1].type == KOS_TYPE_BOOL &&
+			strcmp((char*) fn->params[1].name, "visible") == 0
+		) {
+			ctx->fns.win_hint_visible = i;
+		}
 	}
 
 	for (size_t i = 0; i < sizeof ctx->fns / sizeof(uint32_t); i++) {
@@ -865,6 +878,23 @@ void wm_win_close(wm_t wm, wm_win_t win) {
 	};
 
 	ctx->last_cookie = kos_vdev_call(ctx->conn_id, ctx->fns.win_close, args);
+	kos_flush(true);
+}
+
+void wm_win_hint_visible(wm_t wm, wm_win_t win, bool visible) {
+	wm_ctx_t const ctx = wm->ctx;
+
+	if (ctx == NULL || !ctx->is_conn) {
+		LOG_E(cls, "No context or not connected.");
+		return;
+	}
+
+	kos_val_t const args[] = {
+		{.opaque_ptr = {0, win}},
+		{.b = visible},
+	};
+
+	ctx->last_cookie = kos_vdev_call(ctx->conn_id, ctx->fns.win_hint_visible, args);
 	kos_flush(true);
 }
 

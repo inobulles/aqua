@@ -738,3 +738,18 @@ void wm_win_set_resizing(wm_t wm, wm_win_t win, bool resizing);
  * @param win Window handle.
  */
 void wm_win_close(wm_t wm, wm_win_t win);
+
+/**
+ * Hint to the WM whether a window is visible.
+ *
+ * This should be unset when the window can't be seen, e.g. when it's offscreen or completely obscured by other windows.
+ * Windows hinted as hidden aren't asked to draw new frames, and don't cause the display to be redrawn when they change.
+ * Their textures are still kept ready for drawing though, so the app may keep drawing their last frame.
+ *
+ * Windows are visible by default, so this is only necessary as a performance optimization.
+ *
+ * @param wm The WM object which owns the window.
+ * @param win Window handle.
+ * @param visible Whether the window is visible.
+ */
+void wm_win_hint_visible(wm_t wm, wm_win_t win, bool visible);
