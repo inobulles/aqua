@@ -176,6 +176,9 @@ typedef struct {
 	struct wlr_xdg_toplevel* xdg_toplevel;
 	struct wlr_scene_tree* scene_tree;
 
+	// Serial of the last configure sent by wm_vdev_toplevel_set_size(), so we can tell when the client has caught up with it.
+	uint32_t size_serial;
+
 	struct wl_listener map;
 	struct wl_listener unmap;
 	struct wl_listener commit;

@@ -83,6 +83,7 @@ typedef struct __attribute__((packed)) {
 	uint64_t win;
 	uint32_t x_res;
 	uint32_t y_res;
+	uint8_t size_acked;
 	uint32_t surf_count;
 	redraw_win_surf_t surfs[];
 } redraw_win_intr_t;
@@ -601,6 +602,7 @@ static void redraw_win(toplevel_t* toplevel) {
 		ctx.intr->win = (uintptr_t) toplevel;
 		ctx.intr->x_res = ctx.geom.width;
 		ctx.intr->y_res = ctx.geom.height;
+		ctx.intr->size_acked = (int32_t) (base->current.configure_serial - toplevel->size_serial) >= 0;
 
 		wm_vdev_interrupt(wm, sizeof *ctx.intr + ctx.intr->surf_count * sizeof *ctx.intr->surfs, ctx.intr);
 	}
@@ -747,7 +749,7 @@ static void new_popup(struct wl_listener* listener, void* data) {
 
 void wm_vdev_toplevel_set_size(toplevel_t* toplevel, uint32_t x_res, uint32_t y_res) {
 	LOG_V(cls, "Set size of %s to %ux%u.", toplevel->xdg_toplevel->app_id, x_res, y_res);
-	wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, x_res, y_res);
+	toplevel->size_serial = wlr_xdg_toplevel_set_size(toplevel->xdg_toplevel, x_res, y_res);
 }
 
 void wm_vdev_toplevel_set_resizing(toplevel_t* toplevel, bool resizing) {
