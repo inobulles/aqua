@@ -1066,6 +1066,7 @@ typedef struct __attribute__((packed)) {
 	uint64_t win;
 	uint32_t x_res;
 	uint32_t y_res;
+	uint8_t size_acked;
 	uint32_t surf_count;
 	intr_redraw_win_surf_t surfs[];
 } intr_redraw_win_t;
@@ -1279,7 +1280,7 @@ static void interrupt(kos_notif_t const* notif, void* data) {
 			};
 		}
 
-		wm->redraw_win(wm, redraw_win->win, redraw_win->x_res, redraw_win->y_res, surf_count, surfs, wm->redraw_win_data);
+		wm->redraw_win(wm, redraw_win->win, redraw_win->x_res, redraw_win->y_res, redraw_win->size_acked, surf_count, surfs, wm->redraw_win_data);
 		free(surfs);
 	}
 

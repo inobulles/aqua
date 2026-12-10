@@ -114,6 +114,7 @@ typedef struct {
  * @param win The WM window handle.
  * @param x_res The new X resolution of the window (can change between calls).
  * @param y_res The new Y resolution of the window (can change between calls).
+ * @param size_acked Whether the client has caught up with the last size asked of it with {@link wm_win_set_size}, even if it picked a different size (e.g. because of its own size constraints).
  * @param surf_count Number of surfaces in {@link surfs}.
  * @param surfs Surfaces making up the window, ordered back to front. Only valid for the duration of the callback.
  * @param data User-defined data passed to the callback. This is set when registering the callback with {@link wm_register_redraw_win_cb}.
@@ -123,6 +124,7 @@ typedef void (*wm_redraw_win_cb_t)(
 	wm_win_t win,
 	uint32_t x_res,
 	uint32_t y_res,
+	bool size_acked,
 	size_t surf_count,
 	wm_surf_t const* surfs,
 	void* data
