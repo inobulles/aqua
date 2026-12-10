@@ -327,7 +327,6 @@ static void output_frame_notify(struct wl_listener* listener, void* data) {
 	wlr_output_state_finish(&state);
 
 	// Let clients know they can draw their next frame.
-	// We don't use wlr_scene_output_send_frame_done() for this as that depends on the scene graph, which the app doesn't update (so all windows would be at (0, 0) on top of eachother).
 	// TODO We should really only be doing this for the surfaces that are visible. Those completely obscured should not be updated, and we should have an API for this from the app.
 
 	struct timespec now;
@@ -433,9 +432,7 @@ static void new_output(struct wl_listener* listener, void* data) {
 
 	// TODO In fine, the output layout should be configurable.
 
-	struct wlr_output_layout_output* output_layout = wlr_output_layout_add_auto(wm->output_layout, wlr_output);
-	struct wlr_scene_output* scene_output = wlr_scene_output_create(wm->scene, wlr_output);
-	wlr_scene_output_layout_add_output(wm->scene_layout, output_layout, scene_output);
+	wlr_output_layout_add_auto(wm->output_layout, wlr_output);
 }
 
 void wm_vdev_focus_toplevel(toplevel_t* toplevel) {
@@ -464,7 +461,6 @@ void wm_vdev_focus_toplevel(toplevel_t* toplevel) {
 
 	// Move the toplevel to the front.
 
-	wlr_scene_node_raise_to_top(&toplevel->scene_tree->node);
 	wl_list_remove(&toplevel->link);
 	wl_list_insert(&wm->toplevels, &toplevel->link);
 
@@ -709,10 +705,6 @@ static void new_xdg_toplevel(struct wl_listener* listener, void* data) {
 
 	toplevel->wm = wm;
 	toplevel->xdg_toplevel = xdg_toplevel;
-
-	LOG_V(cls, "Add node for this XDG toplevel's surface to scene graph.");
-
-	toplevel->scene_tree = wlr_scene_xdg_surface_create(&wm->scene->tree, xdg_toplevel->base);
 	xdg_toplevel->base->data = toplevel;
 
 	LOG_V(cls, "Listen to XDG toplevel events.");
@@ -949,20 +941,6 @@ wm_t* wm_vdev_create(void) {
 
 	if (wm->output_layout == NULL) {
 		FAIL("Failed to create output layout.");
-	}
-
-	LOG_V(cls, "Create scene graph.");
-	wm->scene = wlr_scene_create();
-
-	if (wm->scene == NULL) {
-		FAIL("Failed to create scene graph.");
-	}
-
-	LOG_V(cls, "Create scene layout.");
-	wm->scene_layout = wlr_scene_attach_output_layout(wm->scene, wm->output_layout);
-
-	if (wm->scene_layout == NULL) {
-		FAIL("Failed to create scene layout.");
 	}
 
 	LOG_V(cls, "Set up XDG-shell (version 3).");

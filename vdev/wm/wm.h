@@ -22,7 +22,6 @@
 #include <wlr/types/wlr_pointer_constraints_v1.h>
 #include <wlr/types/wlr_pointer_gestures_v1.h>
 #include <wlr/types/wlr_relative_pointer_v1.h>
-#include <wlr/types/wlr_scene.h>
 #include <wlr/types/wlr_server_decoration.h>
 #include <wlr/types/wlr_subcompositor.h>
 #include <wlr/types/wlr_viewporter.h>
@@ -98,11 +97,6 @@ typedef struct {
 	struct wl_event_source* cursor_hint_idle;
 	double cursor_hint_dx, cursor_hint_dy;
 
-	// Scene graph.
-
-	struct wlr_scene* scene;
-	struct wlr_scene_output_layout* scene_layout;
-
 	// XDG-shell stuff.
 
 	struct wlr_xdg_shell* xdg_shell;
@@ -174,7 +168,6 @@ typedef struct {
 
 	wm_t* wm;
 	struct wlr_xdg_toplevel* xdg_toplevel;
-	struct wlr_scene_tree* scene_tree;
 
 	// Serial of the last configure sent by wm_vdev_toplevel_set_size(), so we can tell when the client has caught up with it.
 	uint32_t size_serial;
