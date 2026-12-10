@@ -169,7 +169,7 @@ typedef struct {
 	wm_t* wm;
 	struct wlr_xdg_toplevel* xdg_toplevel;
 
-	// Serial of the last configure sent by wm_vdev_toplevel_set_size(), so we can tell when the client has caught up with it.
+	bool visible_hint;
 	uint32_t size_serial;
 
 	struct wl_listener map;
@@ -277,6 +277,7 @@ void wm_vdev_toplevel_notify_key(toplevel_t* toplevel, uint32_t time, bool press
 void wm_vdev_toplevel_set_size(toplevel_t* toplevel, uint32_t x_res, uint32_t y_res);
 void wm_vdev_toplevel_set_resizing(toplevel_t* toplevel, bool resizing);
 void wm_vdev_toplevel_close(toplevel_t* toplevel);
+void wm_vdev_toplevel_hint_visible(toplevel_t* toplevel, bool visible);
 
 // Hardware cursor stuff (hw_cursor.c).
 

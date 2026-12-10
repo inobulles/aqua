@@ -333,12 +333,15 @@ static void output_frame_notify(struct wl_listener* listener, void* data) {
 	wlr_output_state_finish(&state);
 
 	// Let clients know they can draw their next frame.
-	// TODO We should really only be doing this for the surfaces that are visible. Those completely obscured should not be updated, and we should have an API for this from the app.
 
 	frame_done_ctx_t ctx = {.output = wlr_output};
 	clock_gettime(CLOCK_MONOTONIC, &ctx.now);
 
 	wl_list_for_each(win, &wm->toplevels, link) {
+		if (!win->visible_hint) {
+			continue;
+		}
+
 		wlr_surface_for_each_surface(win->xdg_toplevel->base->surface, frame_done_iter, &ctx);
 	}
 }
@@ -624,8 +627,12 @@ static void surf_commit(struct wl_listener* listener, void* data) {
 		return;
 	}
 
-	redraw_win(xdg_toplevel->base->data);
-	wm_vdev_schedule_frame(surf->wm);
+	toplevel_t* const toplevel = xdg_toplevel->base->data;
+	redraw_win(toplevel);
+
+	if (toplevel->visible_hint) {
+		wm_vdev_schedule_frame(surf->wm);
+	}
 }
 
 static void surf_destroy(struct wl_listener* listener, void* data) {
@@ -711,6 +718,7 @@ static void new_xdg_toplevel(struct wl_listener* listener, void* data) {
 
 	toplevel->wm = wm;
 	toplevel->xdg_toplevel = xdg_toplevel;
+	toplevel->visible_hint = true;
 	xdg_toplevel->base->data = toplevel;
 
 	LOG_V(cls, "Listen to XDG toplevel events.");
@@ -759,6 +767,21 @@ void wm_vdev_toplevel_set_resizing(toplevel_t* toplevel, bool resizing) {
 void wm_vdev_toplevel_close(toplevel_t* toplevel) {
 	LOG_V(cls, "Ask %s to close.", toplevel->xdg_toplevel->app_id);
 	wlr_xdg_toplevel_send_close(toplevel->xdg_toplevel);
+}
+
+void wm_vdev_toplevel_hint_visible(toplevel_t* toplevel, bool visible) {
+	if (toplevel->visible_hint == visible) {
+		return;
+	}
+
+	LOG_V(cls, "Hint %s as %s.", toplevel->xdg_toplevel->app_id, visible ? "visible" : "hidden");
+	toplevel->visible_hint = visible;
+
+	// Kickstart drawing again.
+
+	if (visible) {
+		wm_vdev_schedule_frame(toplevel->wm);
+	}
 }
 
 static void request_set_selection(struct wl_listener* listener, void* data) {

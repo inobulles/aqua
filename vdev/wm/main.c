@@ -350,6 +350,15 @@ static kos_fn_t const FNS[] = {
 			{KOS_TYPE_F64, "y"},
 		},
 	},
+	{
+		.name = "win_hint_visible",
+		.ret_type = KOS_TYPE_VOID,
+		.param_count = 2,
+		.params = (kos_param_t[]) {
+			{KOS_TYPE_OPAQUE_PTR, "win"},
+			{KOS_TYPE_BOOL, "visible"},
+		},
+	},
 };
 
 static void conn(kos_cookie_t cookie, vid_t vid, uint64_t conn_id) {
@@ -626,6 +635,18 @@ static void call(kos_cookie_t cookie, uint64_t vdev_id, uint64_t conn_id, uint64
 		}
 
 		wm_vdev_set_hw_cursor_pos(wm, args[1].f64, args[2].f64);
+		break;
+	}
+	case 18: { // win_hint_visible
+		toplevel_t* const toplevel = (toplevel_t*) (uintptr_t) args[0].opaque_ptr.ptr;
+
+		if (toplevel == NULL) {
+			LOG_E(cls, "Tried to hint visibility of bad window.");
+			notif.kind = KOS_NOTIF_CALL_FAIL;
+			break;
+		}
+
+		wm_vdev_toplevel_hint_visible(toplevel, args[1].b);
 		break;
 	}
 	default:
