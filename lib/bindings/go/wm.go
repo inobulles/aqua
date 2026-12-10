@@ -334,6 +334,10 @@ func (w *Wm) WinClose(win WmWin) {
 	C.wm_win_close(w.wm, C.wm_win_t(win))
 }
 
+func (w *Wm) WinHintVisible(win WmWin, visible bool) {
+	C.wm_win_hint_visible(w.wm, C.wm_win_t(win), C.bool(visible))
+}
+
 func (w *Wm) GetBackend() WmBackend {
 	return WmBackend(C.wm_get_backend(w.wm))
 }
