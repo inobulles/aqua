@@ -879,7 +879,7 @@ wm_t* wm_vdev_create(void) {
 	wm->event_loop = wl_display_get_event_loop(wm->display);
 
 	LOG_V(cls, "Creating appropriate backend.");
-	wm->backend = wlr_backend_autocreate(wm->event_loop, NULL);
+	wm->backend = wlr_backend_autocreate(wm->event_loop, &wm->session);
 
 	if (wm->backend == NULL) {
 		FAIL("Failed to create backend.");

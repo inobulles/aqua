@@ -5,6 +5,7 @@
 
 #include <umber.h>
 
+#include <wlr/backend/session.h>
 #include <wlr/config.h>
 
 #if WLR_HAS_LIBINPUT_BACKEND
@@ -137,13 +138,27 @@ static void keyborp_key(struct wl_listener* listener, void* data) {
 	wlr_seat_set_keyboard(wm->seat, wlr_keyboard);
 
 	uint32_t const keycode = event->keycode + 8; // evdev to XKB keycode.
+	xkb_keysym_t const keysym = xkb_state_key_get_one_sym(wlr_keyboard->xkb_state, keycode);
+
+	// Is this key event a VT switch?
+
+	if (
+		wm->session != NULL && // Running nested.
+		event->state == WL_KEYBOARD_KEY_STATE_PRESSED &&
+		keysym >= XKB_KEY_XF86Switch_VT_1 && keysym <= XKB_KEY_XF86Switch_VT_12
+	) {
+		wlr_session_change_vt(wm->session, keysym - XKB_KEY_XF86Switch_VT_1 + 1);
+		return;
+	}
+
+	// No? Forward to app.
 
 	key_intr_t intr = {
 		.intr = INTR_KEY,
 		.time = event->time_msec,
 		.pressed = event->state == WL_KEYBOARD_KEY_STATE_PRESSED,
 		.keycode = event->keycode,
-		.keysym = xkb_state_key_get_one_sym(wlr_keyboard->xkb_state, keycode),
+		.keysym = keysym,
 		.mods = wlr_keyboard_get_modifiers(wlr_keyboard),
 	};
 

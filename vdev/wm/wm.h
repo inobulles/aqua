@@ -62,6 +62,7 @@ typedef struct {
 	// wlroots stuff.
 
 	struct wlr_backend* backend;
+	struct wlr_session* session;
 	backend_t backend_kind;
 	struct wlr_renderer* wlr_renderer;
 	struct wlr_allocator* allocator;
