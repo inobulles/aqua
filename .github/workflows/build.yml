@@ -20,7 +20,7 @@ jobs:
       - name: Install dependencies (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install meson
+          pipx install meson
       - name: Build
         run: |
           bob build

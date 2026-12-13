@@ -6,6 +6,7 @@ import bob.go
 
 deps = [
 	Dep.git("https://github.com/inobulles/umber", "v0.3.3"),
+	Dep.git("https://github.com/inobulles/assets", "v4.0.0"),
 	Dep.local("../wgpu"),
 	Dep.local("../../lib"),
 	Dep.local("../../kos"),
