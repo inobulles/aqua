@@ -1,5 +1,5 @@
 // This Source Form is subject to the terms of the AQUA Software License, v. 1.0.
-// Copyright (c) 2025 Aymeric Wibo
+// Copyright (c) 2025-2026 Aymeric Wibo
 
 #include "vdriver_loader.h"
 
@@ -71,8 +71,32 @@ static void update_vdriver_path(void) {
 		}
 
 		else {
-			asprintf(&vdriver_path, "%s/%s:/usr/local/lib/%s", prefix, DEFAULT_VDRIVER_PATH, DEFAULT_VDRIVER_PATH);
+			// Go through all entries in LD_LIBRARY_PATH.
+
+			char* __attribute__((cleanup(strfree))) prefix_copy = strdup(prefix);
+			assert(prefix_copy != NULL);
+
+			vdriver_path = strdup("");
 			assert(vdriver_path != NULL);
+
+			char* rest = prefix_copy;
+			char* dir;
+
+			while ((dir = strsep(&rest, ":")) != NULL) {
+				if (*dir == '\0') {
+					continue;
+				}
+
+				char* const prev = vdriver_path;
+				asprintf(&vdriver_path, "%s%s/%s:", prev, dir, DEFAULT_VDRIVER_PATH);
+				assert(vdriver_path != NULL);
+				free(prev);
+			}
+
+			char* const prev = vdriver_path;
+			asprintf(&vdriver_path, "%s/usr/local/lib/%s", prev, DEFAULT_VDRIVER_PATH);
+			assert(vdriver_path != NULL);
+			free(prev);
 		}
 	}
 }
