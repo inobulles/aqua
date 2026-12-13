@@ -6,7 +6,8 @@ jobs:
   build:
     strategy:
       matrix:
-        os: [macos-15-intel, macos-latest, ubuntu-latest] # 'macos-latest' is arm64.
+        # XXX Pinned to 24.04 atm because 26.04's libclang breaks bindgen < 0.72.1, which inobulles/wgpu-native uses.
+        os: [macos-15-intel, macos-latest, ubuntu-24.04] # 'macos-latest' is arm64.
     runs-on: ${{ matrix.os }}
     env:
       ASAN_OPTIONS: detect_leaks=0
