@@ -131,7 +131,7 @@ static void call(kos_cookie_t cookie, vid_t vdev_id, uint64_t conn_id, uint64_t 
 		.cookie = cookie,
 	};
 
-	switch (MIST_OPS.set ? fn_id : -1) {
+	switch (MIST_OPS.set ? fn_id : 42069) {
 	case 0: { // send_win
 		uint32_t const id = args[0].u32;
 		uint32_t const x_res = args[1].u32;
