@@ -6,7 +6,7 @@ package main
 import (
 	"fmt"
 
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
 )
 
 type TexturePipeline struct {

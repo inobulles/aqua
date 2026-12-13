@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"image"
 
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
 )
 
 type WgpuBackendTextData struct {

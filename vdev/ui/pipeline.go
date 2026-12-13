@@ -7,7 +7,7 @@ import (
 	_ "embed"
 	"fmt"
 
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
 )
 
 //go:embed shaders/elem.wgsl

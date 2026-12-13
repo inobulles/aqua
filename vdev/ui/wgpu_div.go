@@ -7,7 +7,7 @@ import (
 	"math"
 	"unsafe"
 
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
 )
 
 type WgpuBackendDivData struct {

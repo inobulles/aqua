@@ -9,7 +9,7 @@ import (
 	_ "embed"
 	"slices"
 
-	"obiw.ac/aqua/wgpu"
+	wgpu "github.com/inobulles/aqua/external/go-webgpu"
 )
 
 const WGPU_FROST_DOWNSAMPLE_STEPS = 3

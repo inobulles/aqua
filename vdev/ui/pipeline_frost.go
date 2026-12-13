@@ -3,7 +3,7 @@
 
 package main
 
-import "obiw.ac/aqua/wgpu"
+import wgpu "github.com/inobulles/aqua/external/go-webgpu"
 
 type FrostPipeline struct {
 	Pipeline
