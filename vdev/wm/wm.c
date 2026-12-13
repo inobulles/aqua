@@ -15,12 +15,16 @@
 #include <wlr/backend/drm.h>
 #include <wlr/backend/multi.h>
 #include <wlr/backend/wayland.h>
-#include <wlr/backend/x11.h>
+#include <wlr/config.h>
 #include <wlr/render/drm_syncobj.h>
 #include <wlr/render/interface.h>
 #include <wlr/render/swapchain.h>
 #include <wlr/render/vulkan.h>
 #include <wlr/util/edges.h>
+
+#if WLR_HAS_X11_BACKEND
+# include <wlr/backend/x11.h>
+#endif
 
 #include <webgpu/webgpu.h>
 #include <webgpu/wgpu.h>
@@ -842,9 +846,12 @@ static void classify_backend(struct wlr_backend* backend, void* data) {
 		wm->backend_kind = BACKEND_WAYLAND;
 	}
 
+#if WLR_HAS_X11_BACKEND
 	else if (wlr_backend_is_x11(backend)) {
+		LOG_W(cls, "X11 backend is not officially supported; expect bugs!");
 		wm->backend_kind = BACKEND_X11;
 	}
+#endif
 
 	else if (wlr_backend_is_drm(backend) && wm->backend_kind == BACKEND_HEADLESS) {
 		wm->backend_kind = BACKEND_DRM;

@@ -9,7 +9,9 @@ deps = [
 	Dep.local("/home/obiwac/aqua/wlroots")
 		.conf("wrap_mode", "nopromote")
 		.conf("werror", "false")
-		.conf("renderers", "vulkan"),
+		.conf("renderers", "vulkan")
+		.conf("backends", "drm,libinput")
+		.conf("xwayland", "disabled"),
 	Dep.git("https://github.com/inobulles/umber", "v0.3.3"),
 	Dep.local("../../external/webgpu-headers"),
 	Dep.local("../../kos"),
