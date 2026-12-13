@@ -77,7 +77,7 @@ Installed as `lib/vdriver/<spec>.vdriver` (shared libraries). Loaded dynamically
 
 Higher-level wrappers over KOS calls: `libaqua_win.so`, `libaqua_wgpu.so`, `libaqua_wm.so`, `libaqua_audio.so`, `libaqua_ui.so`, `libaqua_font.so`, `libaqua_vr.so`, `libaqua_test.so`.
 
-Go bindings: `lib/bindings/go/` (module `obiw.ac/aqua`).
+Go bindings: `lib/bindings/go/` (module `github.com/inobulles/aqua/lib/bindings/go`).
 
 ### Build dependency order
 
