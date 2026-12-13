@@ -161,6 +161,44 @@ static vdriver_t* load_from_path(
 	return vdriver;
 }
 
+/*
+ * Finds an already-loaded local VDRIVER by its spec.
+ *
+ * This is necessary as we only want one local VDRIVER of a given spec to be loaded in our address space at once.
+ *
+ * @param spec The spec.
+ * @param spec_len The length of {@ref spec}.
+ * @returns The found VDRIVER of spec {@ref spec} or NULL if none was found.
+ */
+static vdriver_t* find_loaded_by_spec(char const* spec, size_t spec_len) {
+	for (size_t i = 0; i < vdriver_count; i++) {
+		vdriver_t* const vdriver = vdrivers[i];
+
+		if (strlen(vdriver->spec) == spec_len && strncmp(vdriver->spec, spec, spec_len) == 0) {
+			return vdriver;
+		}
+	}
+
+	return NULL;
+}
+
+/*
+ * Wrapper around VDRIVER's probe() function.
+ *
+ * This just prints an error message and returns if the VDRIVER doesn't implement a probe() function.
+ *
+ * @param vdriver The VDRIVER we wanna call the probe() function of.
+ */
+static void probe(vdriver_t* vdriver) {
+	if (vdriver->probe == NULL) {
+		LOG_E(cls, "VDRIVER '%s' doesn't implement a probe function.", vdriver->spec);
+		return;
+	}
+
+	LOG_V(cls, "Probing VDRIVER for '%s' VDEVs.", vdriver->spec);
+	vdriver->probe();
+}
+
 void vdriver_loader_req_local_vdev(
 	char const* spec,
 	uint64_t host_id,
@@ -171,8 +209,16 @@ void vdriver_loader_req_local_vdev(
 	update_vdriver_path();
 	LOG_V(cls, "Trying to find local VDRIVER providing spec \"%s\" (VDRIVER_PATH=%s).", spec, vdriver_path);
 
-	char** done_paths = NULL;
-	size_t done_path_count = 0;
+	// If we already have a VDRIVER loaded that matches the spec, just call it's probe() function.
+
+	vdriver_t* vdriver = find_loaded_by_spec(spec, strlen(spec));
+
+	if (vdriver != NULL) {
+		probe(vdriver);
+		return;
+	}
+
+	// Otherwise, look for one in VDRIVER_PATH.
 
 	char* __attribute__((cleanup(strfree))) path_copy_orig = strdup(vdriver_path);
 	assert(path_copy_orig != NULL);
@@ -181,55 +227,21 @@ void vdriver_loader_req_local_vdev(
 	char* tok;
 
 	while ((tok = strsep(&path_copy, ":")) != NULL) {
-		char* candidate = NULL;
+		char* __attribute__((cleanup(strfree))) candidate = NULL;
 		asprintf(&candidate, "%s/%s.vdriver", tok, spec);
 		assert(candidate != NULL);
-
-		// Make sure we haven't looked here already.
-
-		for (size_t i = 0; i < done_path_count; i++) {
-			if (strcmp(candidate, done_paths[i]) == 0) {
-				free(candidate);
-				goto next;
-			}
-		}
-
-		done_paths = realloc(done_paths, ++done_path_count * sizeof *done_paths);
-		assert(done_paths != NULL);
-		done_paths[done_path_count - 1] = candidate;
-
-		// Check if driver file exists.
 
 		if (access(candidate, F_OK) != 0) {
 			continue;
 		}
 
-		// Driver file exists, we should be able to load it.
+		vdriver = load_from_path(candidate, host_id, notif_cb, notif_data, write_ptr);
 
-		vdriver_t* const vdriver = load_from_path(candidate, host_id, notif_cb, notif_data, write_ptr);
-
-		if (vdriver == NULL) {
-			continue;
+		if (vdriver != NULL) {
+			probe(vdriver);
+			return;
 		}
-
-		// Probe for VDEVs on that driver.
-
-		if (vdriver->probe == NULL) {
-			LOG_E(cls, "VDRIVER '%s' doesn't implement a probe function.", spec);
-			continue;
-		}
-
-		LOG_V(cls, "Probing VDRIVER for '%s' VDEVs.", spec);
-		vdriver->probe();
-
-next:;
 	}
-
-	for (size_t i = 0; i < done_path_count; i++) {
-		free(done_paths[i]);
-	}
-
-	free(done_paths);
 }
 
 void vdriver_loader_vdev_local_inventory(
@@ -240,9 +252,6 @@ void vdriver_loader_vdev_local_inventory(
 	update_vdriver_path();
 	LOG_V(cls, "Taking inventory of all VDEVs available on the system (VDRIVER_PATH=%s).", vdriver_path);
 
-	char** done_paths = NULL;
-	size_t done_path_count = 0;
-
 	char* __attribute__((cleanup(strfree))) path_copy_orig = strdup(vdriver_path);
 	assert(path_copy_orig != NULL);
 
@@ -250,19 +259,6 @@ void vdriver_loader_vdev_local_inventory(
 	char* tok;
 
 	while ((tok = strsep(&path_copy, ":")) != NULL) {
-		// Make sure we haven't looked here already.
-
-		for (size_t i = 0; i < done_path_count; i++) {
-			if (strcmp(tok, done_paths[i]) == 0) {
-				free(tok);
-				goto next;
-			}
-		}
-
-		done_paths = realloc(done_paths, ++done_path_count * sizeof *done_paths);
-		assert(done_paths != NULL);
-		done_paths[done_path_count - 1] = tok;
-
 		LOG_V(cls, "Taking inventory in '%s'.", tok);
 
 		DIR* const dir = opendir(tok);
@@ -279,9 +275,22 @@ void vdriver_loader_vdev_local_inventory(
 				continue;
 			}
 
-			if (strstr(ent->d_name, VDRIVER_EXT) != ent->d_name + strlen(ent->d_name) - strlen(VDRIVER_EXT)) {
+			// Skip if wrong extension.
+
+			size_t const name_len = strlen(ent->d_name);
+			size_t const ext_len = strlen(VDRIVER_EXT);
+
+			if (name_len <= ext_len || strcmp(ent->d_name + name_len - ext_len, VDRIVER_EXT) != 0) {
 				continue;
 			}
+
+			// Skip this one if we already have a local VDRIVER loaded providing this spec.
+
+			if (find_loaded_by_spec(ent->d_name, name_len - ext_len) != NULL) {
+				continue;
+			}
+
+			// Try to load.
 
 			char* __attribute__((cleanup(strfree))) candidate = NULL;
 			asprintf(&candidate, "%s/%s", tok, ent->d_name);
@@ -289,27 +298,13 @@ void vdriver_loader_vdev_local_inventory(
 
 			vdriver_t* const vdriver = load_from_path(candidate, host_id, notif_cb, notif_data, NULL);
 
-			if (vdriver == NULL) {
-				continue;
+			if (vdriver != NULL) {
+				probe(vdriver);
 			}
-
-			// Probe for VDEVs on that driver.
-
-			if (vdriver->probe == NULL) {
-				LOG_E(cls, "VDRIVER '%s' doesn't implement a probe function.", vdriver->spec);
-				continue;
-			}
-
-			LOG_V(cls, "Probing VDRIVER for '%s' VDEVs.", vdriver->spec);
-			vdriver->probe();
 		}
 
 		closedir(dir);
-
-next:;
 	}
-
-	free(done_paths);
 }
 
 vdriver_t* vdriver_loader_find_loaded_by_vid(vid_t vid) {
