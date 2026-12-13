@@ -9,7 +9,7 @@ import (
 	"runtime"
 	"time"
 
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 func main() {
