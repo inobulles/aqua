@@ -4,7 +4,7 @@
 package main
 
 import "fmt"
-import "obiw.ac/aqua"
+import aqua "github.com/inobulles/aqua/lib/bindings/go"
 
 func main() {
 	ctx := aqua.Init()
