@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/draw"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"golang.org/x/image/font"
@@ -17,6 +18,16 @@ import (
 
 type Font struct {
 	face font.Face
+}
+
+func NewFont(name string, size float64) (*Font, error) {
+	assets := os.Getenv("AQUA_ASSETS_PATH")
+
+	if assets == "" {
+		assets = "/usr/local/share/aqua"
+	}
+
+	return NewFontFromFile(filepath.Join(assets, "fonts", name), size)
 }
 
 // Load a TTF or OTF file at given size (px).

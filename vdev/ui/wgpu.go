@@ -300,13 +300,13 @@ func GoUiBackendWgpuInit(
 
 	var err error
 
-	if backend.title_font, err = NewFontFromFile("/home/obiwac/.local/share/fonts/Montserrat/Montserrat-Black.ttf", 70); err != nil {
+	if backend.title_font, err = NewFont("Montserrat/Montserrat-Black.ttf", 70); err != nil {
 		println("Failed to load title font.", err)
 		return
 	}
 
-	if backend.paragraph_font, err = NewFontFromFile("/home/obiwac/.local/share/fonts/Montserrat/Montserrat-Regular.ttf", 20); err != nil {
-		println("Failed to load title font.", err)
+	if backend.paragraph_font, err = NewFont("Montserrat/Montserrat-Regular.ttf", 20); err != nil {
+		println("Failed to load paragraph font.", err)
 		return
 	}
 
