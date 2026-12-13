@@ -1,5 +1,5 @@
 # This Source Form is subject to the terms of the AQUA Software License, v. 1.0.
-# Copyright (c) 2025 Aymeric Wibo
+# Copyright (c) 2025-2026 Aymeric Wibo
 
 import bob
 import bob.pkg_config
@@ -11,7 +11,10 @@ deps = [
 		.conf("werror", "false")
 		.conf("renderers", "vulkan")
 		.conf("backends", "drm,libinput")
-		.conf("xwayland", "disabled"),
+		.conf("xwayland", "disabled")
+		.conf("examples", "false")
+		.conf("tests", "false")
+		.conf("icc-profile", "disabled"),
 	Dep.git("https://github.com/inobulles/umber", "v0.3.3"),
 	Dep.local("../../external/webgpu-headers"),
 	Dep.local("../../kos"),
