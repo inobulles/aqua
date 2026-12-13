@@ -15,7 +15,7 @@ import "C"
 import (
 	"unsafe"
 
-	"obiw.ac/aqua"
+	aqua "github.com/inobulles/aqua/lib/bindings/go"
 )
 
 type WgpuCtx struct {
