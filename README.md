@@ -76,11 +76,13 @@ These dependency install instructions are for when you can't be arsed to figure 
 On FreeBSD, install dependencies with:
 
 ```console
-pkg install meson go127 pkgconf ninja
-rustup default stable
+pkg install \
+	git pkgconf meson ninja go rustup-init \
+	libinput libudev-devd seatd hwdata evdev-proto \
+	vulkan-headers vulkan-loader glslang mesa-libs mesa-dri \
+	wayland wayland-protocols libdrm libxkbcommon pixman libdisplay-info libliftoff
+rustup-init -y
 ```
-
-(This list may be incomplete at the moment.)
 
 ### Ubuntu
 
