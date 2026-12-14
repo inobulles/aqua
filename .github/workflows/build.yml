@@ -14,8 +14,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: inobulles/bob-action@v1
-        with:
-          version: main # XXX Temporary, until Bob v0.2.29 is tagged.
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - uses: actions/setup-go@v5
         with:
