@@ -5,8 +5,7 @@ import bob
 import bob.pkg_config
 
 deps = [
-	# TODO I'm gonna need to properly tag this.
-	Dep.git("https://github.com/inobulles/wlroots", "aqua-extensions")
+	Dep.git("https://github.com/inobulles/wlroots", "v0.21.0-aqua.1")
 		.conf("wrap_mode", "nopromote")
 		.conf("werror", "false")
 		.conf("renderers", "vulkan")
