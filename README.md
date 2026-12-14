@@ -88,7 +88,7 @@ On Ubuntu (24.04 or newer), install dependencies with:
 
 ```console
 sudo apt install \
-	build-essential git pkg-config pipx ninja-build cmake golang-go rustup clang libclang-dev \
+	build-essential git pkg-config pipx ninja-build golang-go rustup clang libclang-dev \
 	libasound2-dev \
 	libinput-dev libudev-dev libseat-dev hwdata \
 	libvulkan-dev glslang-tools \

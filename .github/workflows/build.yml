@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            ninja-build pkg-config cmake clang libclang-dev \
+            ninja-build pkg-config clang libclang-dev \
             libasound2-dev \
             libinput-dev libudev-dev libseat-dev hwdata \
             libvulkan-dev glslang-tools \
