@@ -69,6 +69,8 @@ More detailed information may be found in the READMEs of each subdirectory respe
 
 ## Dependencies
 
+These dependency install instructions are for when you can't be arsed to figure out what you actually need and just wanna install everything necessary for most things in this repo to Just Work.
+
 ### FreeBSD
 
 On FreeBSD, install dependencies with:
