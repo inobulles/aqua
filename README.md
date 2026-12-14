@@ -87,7 +87,12 @@ rustup default stable
 On Ubuntu (24.04 or newer), install dependencies with:
 
 ```console
-sudo apt install build-essential pkg-config pipx ninja-build golang-go rustup libclang-dev libasound2-dev libexpat1-dev libxml2-dev libinput-dev libvulkan-dev glslang-tools
+sudo apt install \
+	build-essential git pkg-config pipx ninja-build cmake golang-go rustup clang libclang-dev \
+	libasound2-dev \
+	libinput-dev libudev-dev libseat-dev hwdata \
+	libvulkan-dev glslang-tools \
+	libwayland-dev wayland-protocols libdrm-dev libxkbcommon-dev libpixman-1-dev
 pipx install meson
 pipx ensurepath
 rustup default stable
@@ -95,12 +100,6 @@ rustup default stable
 
 Meson is installed with pipx rather than apt because the version Ubuntu 24.04 ships (1.3) is too old for some of wlroots' dependencies.
 Make sure `~/.local/bin` comes before `/usr/bin` in your `PATH` (which is what `pipx ensurepath` does), so that this version of Meson is used.
-
-If using X11, also do:
-
-```console
-sudo apt install libxcb-dri3-dev libxcb-present-dev libxcb-render0-dev libxcb-render-util0-dev libxcb-shm0-dev libxcb-xfixes0-dev libxcb-xinput-dev
-```
 
 ## Older versions
 
