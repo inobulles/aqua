@@ -122,6 +122,12 @@ int wm_vdev_schedule_hw_cursor_redraw(wm_t* wm, uint32_t x_res, uint32_t y_res, 
 	output_t* output;
 
 	wl_list_for_each(output, &wm->outputs, link) {
+		// Outputs created before the HW cursor was enabled don't have one yet.
+
+		if (output->hw_cursor == NULL) {
+			wm_vdev_output_init_hw_cursor(output);
+		}
+
 		wlr_output_schedule_frame(output->output);
 	}
 
