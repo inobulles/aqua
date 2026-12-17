@@ -447,7 +447,9 @@ static void new_output(struct wl_listener* listener, void* data) {
 
 	// Must come after the output is added to the layout, as the cursor is positioned relative to it.
 
-	wm_vdev_output_init_hw_cursor(output);
+	if (wm->hw_cursor.x_res != 0) {
+		wm_vdev_output_init_hw_cursor(output);
+	}
 }
 
 void wm_vdev_focus_toplevel(toplevel_t* toplevel) {

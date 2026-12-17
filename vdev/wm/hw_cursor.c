@@ -31,6 +31,9 @@ static void output_move_hw_cursor(output_t* output, double x, double y) {
 }
 
 void wm_vdev_output_init_hw_cursor(output_t* output) {
+	wm_t* const wm = output->wm;
+	assert(wm->hw_cursor.x_res != 0);
+
 	output->hw_cursor = wlr_output_cursor_create(output->output);
 
 	if (output->hw_cursor == NULL) {
@@ -39,9 +42,7 @@ void wm_vdev_output_init_hw_cursor(output_t* output) {
 	}
 
 	// This function is called when a new output is attached, which includes when we wake from resume or do a VT switch.
-	// New outputs start with an empty cursor plane at (0, 0), so we must always redraw and move it to the position it was at when the output was destroyed (if we suspended or VT switched).
-
-	wm_t* const wm = output->wm;
+	// New outputs start with an empty cursor plane at (0, 0), so we must redraw it and move it to the position it was at when the output was destroyed (if we suspended or VT switched).
 
 	wm->hw_cursor.needs_redraw = true;
 	output_move_hw_cursor(output, wm->hw_cursor.x, wm->hw_cursor.y);
