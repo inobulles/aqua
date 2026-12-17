@@ -138,6 +138,7 @@ typedef struct {
 
 		uint32_t x_res, y_res;
 		int32_t hotspot_x, hotspot_y;
+		double x, y;
 
 		struct wlr_swapchain* swapchain;
 	} hw_cursor;

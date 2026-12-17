@@ -23,12 +23,28 @@ void wm_vdev_destroy_hw_cursor(wm_t* wm) {
 	wm->hw_cursor.swapchain = NULL;
 }
 
+static void output_move_hw_cursor(output_t* output, double x, double y) {
+	struct wlr_box box;
+	wlr_output_layout_get_box(output->wm->output_layout, output->output, &box);
+
+	wlr_output_cursor_move(output->hw_cursor, x - box.x, y - box.y);
+}
+
 void wm_vdev_output_init_hw_cursor(output_t* output) {
 	output->hw_cursor = wlr_output_cursor_create(output->output);
 
 	if (output->hw_cursor == NULL) {
 		LOG_W(cls, "Failed to create HW cursor for output %s.", output->output->name);
+		return;
 	}
+
+	// This function is called when a new output is attached, which includes when we wake from resume or do a VT switch.
+	// New outputs start with an empty cursor plane at (0, 0), so we must always redraw and move it to the position it was at when the output was destroyed (if we suspended or VT switched).
+
+	wm_t* const wm = output->wm;
+
+	wm->hw_cursor.needs_redraw = true;
+	output_move_hw_cursor(output, wm->hw_cursor.x, wm->hw_cursor.y);
 }
 
 // Size to use when outputs don't report any size constraints (e.g. when nested).
@@ -203,16 +219,14 @@ swapchain_sorted:;
 }
 
 void wm_vdev_set_hw_cursor_pos(wm_t* wm, double x, double y) {
+	wm->hw_cursor.x = x;
+	wm->hw_cursor.y = y;
+
 	output_t* output;
 
 	wl_list_for_each(output, &wm->outputs, link) {
-		if (output->hw_cursor == NULL) {
-			continue;
+		if (output->hw_cursor != NULL) {
+			output_move_hw_cursor(output, x, y);
 		}
-
-		struct wlr_box box;
-		wlr_output_layout_get_box(wm->output_layout, output->output, &box);
-
-		wlr_output_cursor_move(output->hw_cursor, x - box.x, y - box.y);
 	}
 }

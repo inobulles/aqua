@@ -414,8 +414,6 @@ static void new_output(struct wl_listener* listener, void* data) {
 	output->wm = wm;
 	output->output = wlr_output;
 
-	wm_vdev_output_init_hw_cursor(output);
-
 	int const drm_fd = wlr_backend_get_drm_fd(wlr_output->backend);
 
 	if (drm_fd >= 0 && wlr_output->backend->features.timeline && wm->wlr_renderer->features.timeline) {
@@ -446,6 +444,10 @@ static void new_output(struct wl_listener* listener, void* data) {
 	// TODO In fine, the output layout should be configurable.
 
 	wlr_output_layout_add_auto(wm->output_layout, wlr_output);
+
+	// Must come after the output is added to the layout, as the cursor is positioned relative to it.
+
+	wm_vdev_output_init_hw_cursor(output);
 }
 
 void wm_vdev_focus_toplevel(toplevel_t* toplevel) {
