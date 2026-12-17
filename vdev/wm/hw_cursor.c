@@ -32,7 +32,7 @@ static void output_move_hw_cursor(output_t* output, double x, double y) {
 
 void wm_vdev_output_init_hw_cursor(output_t* output) {
 	wm_t* const wm = output->wm;
-	assert(wm->hw_cursor.x_res != 0);
+	assert(wm->hw_cursor.enabled);
 
 	output->hw_cursor = wlr_output_cursor_create(output->output);
 
@@ -112,6 +112,7 @@ int wm_vdev_schedule_hw_cursor_redraw(wm_t* wm, uint32_t x_res, uint32_t y_res, 
 		return -1;
 	}
 
+	wm->hw_cursor.enabled = true;
 	wm->hw_cursor.x_res = x_res;
 	wm->hw_cursor.y_res = y_res;
 	wm->hw_cursor.hotspot_x = hotspot_x;

@@ -134,6 +134,7 @@ typedef struct {
 	// The app draws the cursor into buffers from this swapchain, which are then set as each output's cursor.
 
 	struct {
+		bool enabled;
 		bool needs_redraw;
 
 		uint32_t x_res, y_res;
